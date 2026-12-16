@@ -1,0 +1,2481 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zen Controller Lab &amp; AI Aim Analyzer — GitHub Edition</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+
+    :root {
+      color-scheme: dark;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #090d16;
+      color: #e2e8f0;
+      overflow-x: hidden;
+    }
+
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    .oled-bezel {
+      background: linear-gradient(145deg, #111827, #05070c);
+      box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.9), 0 0 28px rgba(6, 182, 212, 0.16);
+      border: 2px solid #1e293b;
+    }
+
+    .oled-scanlines {
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.18),
+        rgba(0, 0, 0, 0.18) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      pointer-events: none;
+    }
+
+    .glass-card {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(51, 65, 85, 0.65);
+      backdrop-filter: blur(10px);
+    }
+
+    .btn-pad {
+      transition: transform 0.08s ease, background-color 0.12s ease, border-color 0.12s ease;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .btn-pad:active, .btn-pad.is-pressed {
+      transform: scale(0.94);
+      background-color: rgba(6, 182, 212, 0.28);
+      border-color: #22d3ee;
+      color: #ecfeff;
+    }
+
+    input[type="range"] {
+      accent-color: #06b6d4;
+    }
+
+    .tab-btn.active {
+      background-color: rgba(6, 182, 212, 0.18);
+      border-color: #22d3ee;
+      color: #67e8f9;
+    }
+
+    .scrollbar-thin::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .scrollbar-thin::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    .scrollbar-thin::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 3px;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-md">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+      <div class="flex items-center gap-3">
+        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 shadow-lg shadow-cyan-500/20">
+          <i data-lucide="gamepad-2" class="h-5 w-5 text-white"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base font-bold tracking-tight text-white sm:text-lg">Zen Controller Lab</h1>
+            <span class="rounded-full border border-cyan-500/40 bg-cyan-500/10 px-2 py-0.5 text-[11px] font-semibold text-cyan-300">v1.0 + AI Engine</span>
+          </div>
+          <p class="text-xs text-slate-400">Testador de Controle (Gamepad API), Simulador OLED 50Hz &amp; IA Adaptativa de Mira</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Gamepad Connection Pill -->
+        <div id="gamepadStatusBadge" class="flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-300">
+          <span id="gamepadDot" class="h-2.5 w-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+          <span id="gamepadName" class="max-w-[180px] truncate">Aguardando controle...</span>
+        </div>
+
+        <!-- Script Mode Switcher -->
+        <div class="flex rounded-lg border border-slate-700 bg-slate-900 p-0.5 text-xs">
+          <button id="modeShapesBtn" type="button" class="rounded-md px-2.5 py-1 font-medium text-slate-400 transition hover:text-white" title="Script independente com 5 padrões">
+            1. aim_assist_shapes
+          </button>
+          <button id="modeCompleteBtn" type="button" class="rounded-md bg-cyan-600 px-2.5 py-1 font-semibold text-white shadow transition" title="Sistema completo recomendado">
+            2. complete_zen ⭐
+          </button>
+        </div>
+
+        <!-- GitHub Export Button -->
+        <button id="openGithubModalBtn" type="button" class="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:border-cyan-500/60 hover:bg-slate-800">
+          <i data-lucide="github" class="h-4 w-4"></i>
+          <span>Exportar GitHub</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="mx-auto flex max-w-7xl items-center gap-2 overflow-x-auto px-4 pb-2.5 scrollbar-thin">
+      <button data-tab="lab" type="button" class="tab-btn active flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-700/80 px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:border-slate-500">
+        <i data-lucide="crosshair" class="h-3.5 w-3.5"></i>
+        <span>Laboratório &amp; OLED</span>
+      </button>
+      <button data-tab="ai" type="button" class="tab-btn flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-700/80 px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:border-slate-500">
+        <i data-lucide="brain-circuit" class="h-3.5 w-3.5"></i>
+        <span>IA Adaptativa &amp; Evolução</span>
+      </button>
+      <button data-tab="controller" type="button" class="tab-btn flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-700/80 px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:border-slate-500">
+        <i data-lucide="sliders" class="h-3.5 w-3.5"></i>
+        <span>Calibração &amp; Perfis</span>
+      </button>
+      <button data-tab="docs" type="button" class="tab-btn flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-700/80 px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:border-slate-500">
+        <i data-lucide="book-open" class="h-3.5 w-3.5"></i>
+        <span>Guia, Árvore &amp; Soluções</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="mx-auto max-w-7xl px-4 py-5">
+
+    <!-- Telemetry Top Strip -->
+    <section class="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+      <div class="glass-card rounded-xl p-3">
+        <div class="text-[11px] font-medium uppercase tracking-wider text-slate-400">Status Mira</div>
+        <div class="mt-1 flex items-center gap-2">
+          <span id="statActiveDot" class="h-2.5 w-2.5 rounded-full bg-slate-600"></span>
+          <span id="statActiveText" class="font-mono-tech text-sm font-bold text-slate-200">STANDBY</span>
+        </div>
+      </div>
+      <div class="glass-card rounded-xl p-3">
+        <div class="text-[11px] font-medium uppercase tracking-wider text-slate-400">Padrão Atual</div>
+        <div id="statShape" class="mt-1 font-mono-tech text-sm font-bold text-cyan-300">Círculo</div>
+      </div>
+      <div class="glass-card rounded-xl p-3">
+        <div class="text-[11px] font-medium uppercase tracking-wider text-slate-400">Intensidade / Vel.</div>
+        <div id="statIntSpeed" class="mt-1 font-mono-tech text-sm font-bold text-emerald-300">30% • 2x</div>
+      </div>
+      <div class="glass-card rounded-xl p-3">
+        <div class="text-[11px] font-medium uppercase tracking-wider text-slate-400">Gatilho Ativação</div>
+        <div class="mt-1 flex items-center justify-between gap-1">
+          <span id="statTriggerMode" class="font-mono-tech text-sm font-bold text-amber-300">LT / RT</span>
+          <button id="quickTriggerSwapBtn" type="button" class="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-300 hover:bg-slate-700" title="Alternar entre LT/RT e L1/R1">Trocar</button>
+        </div>
+      </div>
+      <div class="glass-card rounded-xl p-3">
+        <div class="text-[11px] font-medium uppercase tracking-wider text-slate-400">Taxa / Carga CPU</div>
+        <div id="statCpu" class="mt-1 font-mono-tech text-sm font-bold text-slate-200">50 Hz • 34%</div>
+      </div>
+      <div class="glass-card rounded-xl p-3">
+        <div class="text-[11px] font-medium uppercase tracking-wider text-slate-400">IA Nível / Score</div>
+        <div id="statAiLevel" class="mt-1 font-mono-tech text-sm font-bold text-purple-300">Gen 1 • --%</div>
+      </div>
+    </section>
+
+    <!-- TAB 1: LABORATÓRIO & OLED -->
+    <section id="tab-lab" class="tab-panel space-y-5">
+      <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+
+        <!-- Left Column: Aim & Pattern Visualizer Canvas -->
+        <div class="glass-card rounded-2xl p-4 lg:col-span-7 flex flex-col">
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-white flex items-center gap-2">
+                <i data-lucide="radar" class="h-4 w-4 text-cyan-400"></i>
+                Osciloscópio de Mira &amp; Arena de Teste (50 Hz / 20 ms)
+              </h2>
+              <p class="text-xs text-slate-400">Segure <span id="hintTriggerLabel" class="font-semibold text-cyan-300">LT/RT</span> (ou botão Simular Gatilho / Clique no canvas) para ativar o padrão e testar rastreamento.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="toggleTargetDrillBtn" type="button" class="flex items-center gap-1.5 rounded-lg border border-purple-500/50 bg-purple-500/15 px-3 py-1.5 text-xs font-semibold text-purple-200 transition hover:bg-purple-500/25">
+                <i data-lucide="target" class="h-3.5 w-3.5"></i>
+                <span id="drillBtnText">Iniciar Treino IA (15s)</span>
+              </button>
+              <button id="holdTriggerBtn" type="button" class="btn-pad flex items-center gap-1.5 rounded-lg border border-cyan-500/60 bg-cyan-500/15 px-3 py-1.5 text-xs font-semibold text-cyan-200">
+                <i data-lucide="zap" class="h-3.5 w-3.5"></i>
+                <span id="holdTriggerText">Ativar Gatilho</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Canvas Wrapper -->
+          <div class="relative w-full overflow-hidden rounded-xl border border-slate-800 bg-slate-950" style="aspect-ratio: 16 / 10; min-height: 290px;">
+            <canvas id="aimCanvas" class="block h-full w-full cursor-crosshair"></canvas>
+            <!-- Overlay HUD inside canvas -->
+            <div class="pointer-events-none absolute left-3 top-3 flex flex-wrap gap-2 text-[11px] font-mono-tech">
+              <span class="rounded bg-slate-900/85 px-2 py-0.5 text-cyan-300 border border-slate-700/70">RS X: <strong id="hudRx">0.00</strong></span>
+              <span class="rounded bg-slate-900/85 px-2 py-0.5 text-cyan-300 border border-slate-700/70">RS Y: <strong id="hudRy">0.00</strong></span>
+              <span class="rounded bg-slate-900/85 px-2 py-0.5 text-emerald-300 border border-slate-700/70">Padrão Δ: <strong id="hudDelta">0.0, 0.0</strong></span>
+            </div>
+            <div id="drillHud" class="pointer-events-none absolute right-3 top-3 hidden rounded-lg border border-purple-500/60 bg-slate-950/90 px-3 py-1.5 text-right font-mono-tech text-xs">
+              <div class="text-purple-300 font-bold">TREINO IA: <span id="drillTimer">15.0s</span></div>
+              <div class="text-slate-300">Precisão: <span id="drillLiveAcc" class="text-emerald-400 font-bold">0%</span></div>
+            </div>
+            <div class="pointer-events-none absolute bottom-2.5 left-3 right-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+              <div class="flex items-center gap-3">
+                <span class="flex items-center gap-1"><span class="inline-block h-2 w-2 rounded-full bg-slate-400"></span>Entrada Bruta</span>
+                <span class="flex items-center gap-1"><span class="inline-block h-2 w-2 rounded-full bg-cyan-400"></span>Saída Assistida</span>
+                <span class="flex items-center gap-1"><span class="inline-block h-2 w-2 rounded-full bg-rose-400"></span>Alvo IA</span>
+              </div>
+              <span id="patternFormulaBadge" class="font-mono-tech text-[10px] text-slate-400">LUT Sin/Cos • Clamp(-100,100)</span>
+            </div>
+          </div>
+
+          <!-- Pattern Selector & Quick Sliders -->
+          <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label class="mb-1.5 block text-xs font-semibold text-slate-300">Padrão de Movimento (5 Formas)</label>
+              <div id="shapeButtonsContainer" class="grid grid-cols-5 gap-1.5">
+                <button data-shape="0" type="button" class="shape-btn rounded-lg border border-cyan-500 bg-cyan-500/20 px-2 py-2 text-[11px] font-semibold text-cyan-200 transition">Círculo</button>
+                <button data-shape="1" type="button" class="shape-btn rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-[11px] font-medium text-slate-300 transition hover:border-slate-500">Triângulo</button>
+                <button data-shape="2" type="button" class="shape-btn rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-[11px] font-medium text-slate-300 transition hover:border-slate-500">Espiral</button>
+                <button data-shape="3" type="button" class="shape-btn rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-[11px] font-medium text-slate-300 transition hover:border-slate-500">Hélice</button>
+                <button data-shape="4" type="button" class="shape-btn rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-[11px] font-medium text-slate-300 transition hover:border-slate-500">Assustado</button>
+              </div>
+              <p id="shapeDescText" class="mt-1.5 text-[11px] text-slate-400">Círculo: Utiliza tabelas de consulta seno/cosseno para movimento circular suave em torno do alvo.</p>
+            </div>
+
+            <div class="space-y-2.5 rounded-xl border border-slate-800 bg-slate-900/60 p-3">
+              <div>
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-medium text-slate-300">Intensidade (10–100%)</span>
+                  <span id="intensityValLabel" class="font-mono-tech font-bold text-cyan-300">30%</span>
+                </div>
+                <input id="intensitySlider" type="range" min="10" max="100" step="5" value="30" class="mt-1 w-full cursor-pointer" />
+              </div>
+              <div>
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-medium text-slate-300">Velocidade (1–10x)</span>
+                  <span id="speedValLabel" class="font-mono-tech font-bold text-cyan-300">2x</span>
+                </div>
+                <input id="speedSlider" type="range" min="1" max="10" step="1" value="2" class="mt-1 w-full cursor-pointer" />
+              </div>
+              <div class="flex items-center justify-between pt-1">
+                <label class="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-200">
+                  <input id="enableAimCheckbox" type="checkbox" checked class="h-4 w-4 rounded border-slate-600 bg-slate-800 text-cyan-500" />
+                  Assistência de Mira Ativa
+                </label>
+                <button id="toggleLockTriggerBtn" type="button" class="rounded-md border border-slate-700 bg-slate-800 px-2 py-1 text-[11px] font-medium text-slate-300 hover:border-cyan-500/60">
+                  Travar Gatilho: <span id="lockTriggerState" class="text-slate-400">OFF</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Game Presets -->
+          <div class="mt-4 border-t border-slate-800 pt-3">
+            <div class="mb-2 flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-300">Recomendações Rápidas por Estilo de Jogo</span>
+              <span class="text-[11px] text-slate-400">Clique para aplicar</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <button data-preset="fps" type="button" class="preset-btn rounded-lg border border-slate-700/80 bg-slate-900/80 p-2 text-left transition hover:border-cyan-500/60">
+                <div class="text-xs font-bold text-white">Jogos FPS</div>
+                <div class="text-[10px] text-slate-400">Hélice/Círculo • 40% • 3x</div>
+              </button>
+              <button data-preset="br" type="button" class="preset-btn rounded-lg border border-slate-700/80 bg-slate-900/80 p-2 text-left transition hover:border-cyan-500/60">
+                <div class="text-xs font-bold text-white">Battle Royale</div>
+                <div class="text-[10px] text-slate-400">Espiral • 20% • 2x</div>
+              </button>
+              <button data-preset="cqc" type="button" class="preset-btn rounded-lg border border-slate-700/80 bg-slate-900/80 p-2 text-left transition hover:border-cyan-500/60">
+                <div class="text-xs font-bold text-white">Corpo a Corpo</div>
+                <div class="text-[10px] text-slate-400">Assustado • 75% • 6x</div>
+              </button>
+              <button data-preset="sniper" type="button" class="preset-btn rounded-lg border border-slate-700/80 bg-slate-900/80 p-2 text-left transition hover:border-cyan-500/60">
+                <div class="text-xs font-bold text-white">Atirador de Elite</div>
+                <div class="text-[10px] text-slate-400">Círculo • 15% • 1x</div>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: OLED Simulator & Virtual Gamepad Controls -->
+        <div class="glass-card rounded-2xl p-4 lg:col-span-5 flex flex-col justify-between gap-4">
+          <div>
+            <div class="mb-3 flex items-center justify-between">
+              <h2 class="text-sm font-bold text-white flex items-center gap-2">
+                <i data-lucide="monitor" class="h-4 w-4 text-cyan-400"></i>
+                Visor OLED Simulado (128×64)
+              </h2>
+              <div class="flex items-center gap-2">
+                <span id="oledTimeoutBadge" class="font-mono-tech text-[11px] text-slate-400">Auto-hide: 5s</span>
+                <span id="oledScriptTag" class="rounded bg-cyan-500/15 px-2 py-0.5 font-mono-tech text-[10px] font-semibold text-cyan-300">complete_zen</span>
+              </div>
+            </div>
+
+            <!-- Simulated OLED Display Frame -->
+            <div class="oled-bezel relative mx-auto w-full max-w-md overflow-hidden rounded-xl p-3">
+              <div class="relative overflow-hidden rounded-lg bg-[#020810] border border-cyan-950/80" style="aspect-ratio: 2 / 1;">
+                <canvas id="oledCanvas" width="384" height="192" class="block h-full w-full"></canvas>
+                <div class="oled-scanlines absolute inset-0"></div>
+              </div>
+              <div class="mt-2 flex items-center justify-between px-1 text-[10px] font-mono-tech text-slate-400">
+                <span>BRILHO: <strong id="oledBrightReadout" class="text-cyan-300">85%</strong></span>
+                <span>CONTRASTE: <strong id="oledContrastReadout" class="text-cyan-300">90%</strong></span>
+                <span id="oledMenuStateReadout" class="text-emerald-400">MENU: OCULTO</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Virtual Controller Pad for OLED & Quick Controls -->
+          <div class="rounded-xl border border-slate-800 bg-slate-900/70 p-3.5">
+            <div class="mb-2.5 flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-200">Controles do Controle (Físico, Clique ou Teclado)</span>
+              <span class="text-[10px] text-slate-400">Setas • Enter • Esc • M • V</span>
+            </div>
+
+            <!-- Top Triggers Row -->
+            <div class="mb-3 grid grid-cols-4 gap-2">
+              <button data-vbtn="L1" type="button" class="btn-pad rounded-lg border border-slate-700 bg-slate-800/90 py-1.5 text-xs font-bold text-slate-200">L1 / LB</button>
+              <button data-vbtn="LT" type="button" class="btn-pad rounded-lg border border-cyan-700/70 bg-slate-800/90 py-1.5 text-xs font-bold text-cyan-200">LT / L2</button>
+              <button data-vbtn="RT" type="button" class="btn-pad rounded-lg border border-cyan-700/70 bg-slate-800/90 py-1.5 text-xs font-bold text-cyan-200">RT / R2</button>
+              <button data-vbtn="R1" type="button" class="btn-pad rounded-lg border border-slate-700 bg-slate-800/90 py-1.5 text-xs font-bold text-slate-200">R1 / RB</button>
+            </div>
+
+            <!-- D-Pad + System + Face Buttons -->
+            <div class="grid grid-cols-3 items-center gap-3">
+              <!-- D-Pad -->
+              <div class="mx-auto grid w-28 grid-cols-3 gap-1">
+                <div></div>
+                <button data-vbtn="UP" type="button" class="btn-pad flex h-8 items-center justify-center rounded-md border border-slate-700 bg-slate-800 text-slate-200" title="Direcional Cima">
+                  <i data-lucide="chevron-up" class="h-4 w-4"></i>
+                </button>
+                <div></div>
+                <button data-vbtn="LEFT" type="button" class="btn-pad flex h-8 items-center justify-center rounded-md border border-slate-700 bg-slate-800 text-slate-200" title="Direcional Esquerda">
+                  <i data-lucide="chevron-left" class="h-4 w-4"></i>
+                </button>
+                <div class="flex h-8 items-center justify-center rounded-md bg-slate-950 text-[9px] font-mono-tech text-slate-500">DPAD</div>
+                <button data-vbtn="RIGHT" type="button" class="btn-pad flex h-8 items-center justify-center rounded-md border border-slate-700 bg-slate-800 text-slate-200" title="Direcional Direita">
+                  <i data-lucide="chevron-right" class="h-4 w-4"></i>
+                </button>
+                <div></div>
+                <button data-vbtn="DOWN" type="button" class="btn-pad flex h-8 items-center justify-center rounded-md border border-slate-700 bg-slate-800 text-slate-200" title="Direcional Baixo">
+                  <i data-lucide="chevron-down" class="h-4 w-4"></i>
+                </button>
+                <div></div>
+              </div>
+
+              <!-- Center View / Menu -->
+              <div class="flex flex-col gap-2">
+                <button data-vbtn="MENU" type="button" class="btn-pad flex items-center justify-center gap-1 rounded-lg border border-cyan-500/50 bg-cyan-950/60 px-2 py-2 text-[11px] font-bold text-cyan-200">
+                  <i data-lucide="menu" class="h-3.5 w-3.5"></i>
+                  <span>Menu (M)</span>
+                </button>
+                <button data-vbtn="VIEW" type="button" class="btn-pad flex items-center justify-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2 py-2 text-[11px] font-semibold text-slate-200">
+                  <i data-lucide="settings-2" class="h-3.5 w-3.5"></i>
+                  <span>Visualizar (V)</span>
+                </button>
+              </div>
+
+              <!-- Face Buttons A/Cruz & B/Círculo -->
+              <div class="flex flex-col gap-2">
+                <button data-vbtn="CONFIRM" type="button" class="btn-pad flex items-center justify-center gap-1.5 rounded-lg border border-emerald-500/50 bg-emerald-950/50 px-2 py-2 text-xs font-bold text-emerald-300">
+                  <span>A / Cruz</span>
+                </button>
+                <button data-vbtn="BACK" type="button" class="btn-pad flex items-center justify-center gap-1.5 rounded-lg border border-rose-500/50 bg-rose-950/50 px-2 py-2 text-xs font-bold text-rose-300">
+                  <span>B / Círculo</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Live Quick Hint -->
+            <div id="controlsContextHint" class="mt-3 rounded-lg bg-slate-950/80 px-2.5 py-1.5 text-[11px] text-slate-400 border border-slate-800/80">
+              <strong class="text-cyan-300">Menu Oculto (Atalhos Rápidos):</strong> D-Pad ↑/↓ troca o padrão • D-Pad ←/→ ajusta intensidade • Menu abre o OLED.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: IA ADAPTATIVA & EVOLUÇÃO -->
+    <section id="tab-ai" class="tab-panel hidden space-y-5">
+      <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <!-- AI Brain Control & Diagnosis -->
+        <div class="glass-card rounded-2xl p-5 lg:col-span-5 space-y-4">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-white flex items-center gap-2">
+                <i data-lucide="brain-circuit" class="h-5 w-5 text-purple-400"></i>
+                Motor de IA Adaptativa (Aprendizado Contínuo)
+              </h2>
+              <p class="mt-0.5 text-xs text-slate-400">Analisa telemetria do analógico, drift, tremor (jitter), overshoot e precisão de rastreamento para evoluir suas configurações.</p>
+            </div>
+            <span id="aiGenBadge" class="shrink-0 rounded-full border border-purple-500/50 bg-purple-500/15 px-2.5 py-1 font-mono-tech text-xs font-bold text-purple-300">GEN 1</span>
+          </div>
+
+          <!-- AI Live Metrics -->
+          <div class="grid grid-cols-2 gap-3">
+            <div class="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+              <div class="text-[11px] text-slate-400">Precisão de Mira</div>
+              <div id="aiMetricAcc" class="mt-1 font-mono-tech text-xl font-bold text-emerald-400">--%</div>
+            </div>
+            <div class="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+              <div class="text-[11px] text-slate-400">Suavidade (Estabilidade)</div>
+              <div id="aiMetricSmooth" class="mt-1 font-mono-tech text-xl font-bold text-cyan-400">--%</div>
+            </div>
+            <div class="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+              <div class="text-[11px] text-slate-400">Drift Detectado (RS)</div>
+              <div id="aiMetricDrift" class="mt-1 font-mono-tech text-xl font-bold text-amber-300">0.0%</div>
+            </div>
+            <div class="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+              <div class="text-[11px] text-slate-400">Overshoot / Tremor</div>
+              <div id="aiMetricOvershoot" class="mt-1 font-mono-tech text-xl font-bold text-rose-400">0.0%</div>
+            </div>
+          </div>
+
+          <!-- AI Recommendations Box -->
+          <div class="rounded-xl border border-purple-500/40 bg-purple-950/20 p-3.5">
+            <div class="mb-2 flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-purple-300">Diagnóstico &amp; Próxima Evolução</span>
+              <span id="aiConfidenceLabel" class="font-mono-tech text-[11px] text-slate-400">Confiança: 50%</span>
+            </div>
+            <p id="aiDiagnosisText" class="text-xs leading-relaxed text-slate-200">
+              Conecte seu controle ou execute um Treino IA de 15 segundos na aba Laboratório (ou clique em "Analisar Controle Agora") para a IA coletar amostras e calcular sua configuração ideal.
+            </p>
+            <div id="aiProposedDiff" class="mt-2.5 hidden rounded-lg bg-slate-950/80 p-2.5 font-mono-tech text-[11px] text-cyan-200 border border-slate-800"></div>
+          </div>
+
+          <!-- AI Action Buttons -->
+          <div class="flex flex-wrap gap-2">
+            <button id="runAiAnalysisBtn" type="button" class="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-purple-600 px-3 py-2.5 text-xs font-bold text-white shadow-lg shadow-purple-600/20 transition hover:bg-purple-500">
+              <i data-lucide="sparkles" class="h-4 w-4"></i>
+              <span>Analisar &amp; Evoluir IA</span>
+            </button>
+            <button id="applyAiRecBtn" type="button" class="flex-1 flex items-center justify-center gap-1.5 rounded-xl border border-emerald-500/60 bg-emerald-500/15 px-3 py-2.5 text-xs font-bold text-emerald-300 transition hover:bg-emerald-500/25 disabled:opacity-40" disabled>
+              <i data-lucide="check-circle-2" class="h-4 w-4"></i>
+              <span>Aplicar Ajuste da IA</span>
+            </button>
+          </div>
+          <div class="flex items-center justify-between text-[11px] text-slate-400 pt-1">
+            <span>Sessões aprendidas: <strong id="aiSessionCount" class="text-white">0</strong></span>
+            <button id="resetAiMemoryBtn" type="button" class="text-rose-400 hover:underline">Limpar memória da IA</button>
+          </div>
+        </div>
+
+        <!-- AI Evolution Chart & Learning Log -->
+        <div class="glass-card rounded-2xl p-5 lg:col-span-7 flex flex-col gap-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-bold text-white">Curva de Evolução da IA &amp; Precisão por Sessão</h3>
+              <p class="text-xs text-slate-400">Acompanha a melhora de precisão e estabilidade conforme a IA ajusta Zona Morta, Curva, Intensidade e Velocidade.</p>
+            </div>
+            <button id="startDrillFromAiBtn" type="button" class="rounded-lg border border-cyan-500/50 bg-cyan-500/15 px-3 py-1.5 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/25">
+              Ir para Treino de 15s
+            </button>
+          </div>
+
+          <div class="relative h-56 w-full rounded-xl border border-slate-800 bg-slate-950/70 p-2">
+            <canvas id="aiEvolutionChart"></canvas>
+          </div>
+
+          <!-- Learned Pattern Weights -->
+          <div>
+            <h4 class="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Afinidade Aprendida por Padrão (Pesos da IA)</h4>
+            <div id="aiPatternWeights" class="grid grid-cols-5 gap-2"></div>
+          </div>
+
+          <!-- Learning History Log -->
+          <div>
+            <h4 class="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Histórico de Aprendizado</h4>
+            <div id="aiLogList" class="max-h-36 space-y-1.5 overflow-y-auto pr-1 scrollbar-thin text-xs">
+              <div class="rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2 text-slate-400">Nenhuma sessão registrada ainda. Execute um treino ou análise para iniciar o aprendizado.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: CALIBRAÇÃO & PERFIS -->
+    <section id="tab-controller" class="tab-panel hidden space-y-5">
+      <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <!-- Controller Calibration & Settings -->
+        <div class="glass-card rounded-2xl p-5 lg:col-span-7 space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-bold text-white flex items-center gap-2">
+              <i data-lucide="sliders" class="h-5 w-5 text-cyan-400"></i>
+              Configurações do Controlador, Gatilhos &amp; OLED
+            </h2>
+            <button id="calibrateStickBtn" type="button" class="flex items-center gap-1.5 rounded-lg border border-amber-500/50 bg-amber-500/15 px-3 py-1.5 text-xs font-bold text-amber-300 hover:bg-amber-500/25">
+              <i data-lucide="compass" class="h-3.5 w-3.5"></i>
+              <span>Calibrar Centro &amp; Drift</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <!-- Trigger Mapping -->
+            <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5 space-y-2">
+              <label class="block text-xs font-bold text-white">Mapeamento de Ativação</label>
+              <p class="text-[11px] text-slate-400">Escolha se a assistência ativa com gatilhos analógicos (LT/RT) ou botões superiores (L1/R1).</p>
+              <div class="grid grid-cols-2 gap-2 pt-1">
+                <button id="trigLtRtBtn" type="button" class="rounded-lg border border-cyan-500 bg-cyan-500/20 py-2 text-xs font-bold text-cyan-200">LT / RT (L2/R2)</button>
+                <button id="trigL1R1Btn" type="button" class="rounded-lg border border-slate-700 bg-slate-950 py-2 text-xs font-semibold text-slate-300 hover:border-slate-500">L1 / R1 (LB/RB)</button>
+              </div>
+            </div>
+
+            <!-- Response Curve -->
+            <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5 space-y-2">
+              <label for="responseCurveSelect" class="block text-xs font-bold text-white">Curva de Resposta (Response Curve)</label>
+              <p class="text-[11px] text-slate-400">Define como a inclinação do analógico se traduz em velocidade angular.</p>
+              <select id="responseCurveSelect" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-semibold text-slate-200 focus:border-cyan-500 focus:outline-none">
+                <option value="Linear">Linear (1:1 Direta)</option>
+                <option value="Dynamic" selected>Dinâmica (Curva S — Precisão + Giro)</option>
+                <option value="Exponential">Exponencial (Micro-ajustes suaves)</option>
+                <option value="Standard">Padrão (Equilibrada)</option>
+              </select>
+            </div>
+
+            <!-- Sensitivity -->
+            <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5">
+              <div class="flex justify-between text-xs">
+                <span class="font-bold text-white">Sensibilidade do Controlador (50–150%)</span>
+                <span id="sensValLabel" class="font-mono-tech font-bold text-cyan-300">100%</span>
+              </div>
+              <input id="sensSlider" type="range" min="50" max="150" step="5" value="100" class="mt-2 w-full" />
+            </div>
+
+            <!-- Deadzone -->
+            <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5">
+              <div class="flex justify-between text-xs">
+                <span class="font-bold text-white">Zona Morta / Deadzone (0–25%)</span>
+                <span id="deadzoneValLabel" class="font-mono-tech font-bold text-cyan-300">5%</span>
+              </div>
+              <input id="deadzoneSlider" type="range" min="0" max="25" step="1" value="5" class="mt-2 w-full" />
+            </div>
+
+            <!-- OLED Auto Hide & Timeout -->
+            <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-white">Ocultação Automática do Menu</span>
+                <input id="autoHideCheckbox" type="checkbox" checked class="h-4 w-4 rounded border-slate-600 bg-slate-800" />
+              </div>
+              <div class="flex justify-between text-xs">
+                <span class="text-slate-400">Tempo Limite (2–10s)</span>
+                <span id="timeoutValLabel" class="font-mono-tech font-bold text-cyan-300">5s</span>
+              </div>
+              <input id="timeoutSlider" type="range" min="2" max="10" step="1" value="5" class="w-full" />
+            </div>
+
+            <!-- OLED Brightness & Contrast -->
+            <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-3.5 space-y-2">
+              <div class="flex justify-between text-xs">
+                <span class="font-bold text-white">Brilho OLED (20–100%)</span>
+                <span id="brightValLabel" class="font-mono-tech font-bold text-cyan-300">85%</span>
+              </div>
+              <input id="brightSlider" type="range" min="20" max="100" step="5" value="85" class="w-full" />
+              <div class="flex justify-between text-xs pt-1">
+                <span class="font-bold text-white">Contraste OLED (30–100%)</span>
+                <span id="contrastValLabel" class="font-mono-tech font-bold text-cyan-300">90%</span>
+              </div>
+              <input id="contrastSlider" type="range" min="30" max="100" step="5" value="90" class="w-full" />
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-3">
+            <label class="flex cursor-pointer items-center gap-2 text-xs text-slate-300">
+              <input id="screenSaverCheckbox" type="checkbox" checked class="h-4 w-4 rounded border-slate-600 bg-slate-800" />
+              Protetor de Tela OLED (Screen Saver após inatividade)
+            </label>
+            <button id="resetDefaultsBtn" type="button" class="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-300 hover:bg-rose-500/20">
+              Redefinir Padrões de Fábrica
+            </button>
+          </div>
+        </div>
+
+        <!-- Profiles & Live Raw Gamepad Diagnostics -->
+        <div class="glass-card rounded-2xl p-5 lg:col-span-5 space-y-4">
+          <div>
+            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+              <i data-lucide="save" class="h-4 w-4 text-emerald-400"></i>
+              Perfis Salvos (Salvar / Carregar)
+            </h3>
+            <p class="mt-0.5 text-xs text-slate-400">Salve perfis por jogo no navegador ou exporte/importe como JSON.</p>
+          </div>
+
+          <div class="flex gap-2">
+            <input id="profileNameInput" type="text" placeholder="Ex: Warzone Ranked, Apex CQC..." class="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-cyan-500 focus:outline-none" />
+            <button id="saveProfileBtn" type="button" class="rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-500">Salvar</button>
+          </div>
+
+          <div id="savedProfilesList" class="max-h-44 space-y-2 overflow-y-auto pr-1 scrollbar-thin"></div>
+
+          <!-- Raw Gamepad Axes Readout -->
+          <div class="rounded-xl border border-slate-800 bg-slate-950/80 p-3.5">
+            <div class="mb-2 flex items-center justify-between">
+              <span class="text-xs font-bold text-white">Telemetria Bruta do Controle (Gamepad API)</span>
+              <span id="rawButtonsCount" class="font-mono-tech text-[11px] text-cyan-300">0 botões ativos</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2 font-mono-tech text-[11px]">
+              <div class="rounded bg-slate-900 px-2.5 py-1.5 text-slate-300">LS X: <span id="rawLx" class="text-white">0.000</span></div>
+              <div class="rounded bg-slate-900 px-2.5 py-1.5 text-slate-300">LS Y: <span id="rawLy" class="text-white">0.000</span></div>
+              <div class="rounded bg-slate-900 px-2.5 py-1.5 text-slate-300">RS X: <span id="rawRx" class="text-white">0.000</span></div>
+              <div class="rounded bg-slate-900 px-2.5 py-1.5 text-slate-300">RS Y: <span id="rawRy" class="text-white">0.000</span></div>
+              <div class="rounded bg-slate-900 px-2.5 py-1.5 text-slate-300">LT/L2: <span id="rawLt" class="text-cyan-300">0%</span></div>
+              <div class="rounded bg-slate-900 px-2.5 py-1.5 text-slate-300">RT/R2: <span id="rawRt" class="text-cyan-300">0%</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: GUIA, ÁRVORE & SOLUÇÕES -->
+    <section id="tab-docs" class="tab-panel hidden space-y-5">
+      <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <!-- Menu Structure Tree -->
+        <div class="glass-card rounded-2xl p-5 lg:col-span-5">
+          <h2 class="mb-3 text-sm font-bold text-white flex items-center gap-2">
+            <i data-lucide="git-branch" class="h-4 w-4 text-cyan-400"></i>
+            Estrutura Completa do Menu OLED
+          </h2>
+          <pre class="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950 p-4 font-mono-tech text-xs leading-relaxed text-cyan-200">Main Menu
+├── Aim Assist
+│   ├── Enable/Disable
+│   ├── Shape (Circle/Triangle/Spiral/Helix/Scared)
+│   ├── Intensity (10-100%)
+│   ├── Speed (1-10x)
+│   └── Back
+├── Settings
+│   ├── Sensitivity (50-150%)
+│   ├── Auto Hide Menu (ON/OFF)
+│   ├── Menu Timeout (2-10s)
+│   ├── Reset Settings
+│   └── Back
+├── Controller
+│   ├── Deadzone
+│   ├── Response Curve
+│   ├── Calibrate
+│   └── Back
+├── Display
+│   ├── Brightness (20-100%)
+│   ├── Contrast (30-100%)
+│   ├── Screen Saver
+│   └── Back
+├── About
+└── Exit</pre>
+        </div>
+
+        <!-- Technical Specs, Tips & Troubleshooting -->
+        <div class="glass-card rounded-2xl p-5 lg:col-span-7 space-y-4">
+          <div>
+            <h2 class="mb-2 text-sm font-bold text-white flex items-center gap-2">
+              <i data-lucide="cpu" class="h-4 w-4 text-emerald-400"></i>
+              Detalhes Técnicos &amp; Matemática
+            </h2>
+            <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-3 text-xs">
+              <div class="rounded-xl border border-slate-800 bg-slate-900/70 p-3">
+                <div class="font-bold text-cyan-300">Desempenho 50 Hz</div>
+                <p class="mt-1 text-slate-400">Intervalo fixo de 20 ms, tabelas de consulta (LUT) e carga de CPU monitorada abaixo de 80%.</p>
+              </div>
+              <div class="rounded-xl border border-slate-800 bg-slate-900/70 p-3">
+                <div class="font-bold text-cyan-300">Trigonometria + LCG</div>
+                <p class="mt-1 text-slate-400">Seno/Cosseno pré-calculados, Gerador Congruencial Linear para Scared e clamping seguro.</p>
+              </div>
+              <div class="rounded-xl border border-slate-800 bg-slate-900/70 p-3">
+                <div class="font-bold text-purple-300">IA Adaptativa Local</div>
+                <p class="mt-1 text-slate-400">Avalia drift, jitter, overshoot e acurácia em tempo real, evoluindo pesos a cada sessão.</p>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <h3 class="mb-2 text-sm font-bold text-white flex items-center gap-2">
+              <i data-lucide="wrench" class="h-4 w-4 text-amber-400"></i>
+              Solução de Problemas
+            </h3>
+            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 text-xs">
+              <div class="rounded-lg border border-slate-800 bg-slate-950/70 p-2.5">
+                <strong class="text-white">Movimentos em excesso:</strong>
+                <span class="text-slate-400"> Reduza a intensidade ou velocidade (ou use o diagnóstico da IA).</span>
+              </div>
+              <div class="rounded-lg border border-slate-800 bg-slate-950/70 p-2.5">
+                <strong class="text-white">Efeito insuficiente:</strong>
+                <span class="text-slate-400"> Aumente a intensidade ou verifique o modo LT/RT vs. L1/R1.</span>
+              </div>
+              <div class="rounded-lg border border-slate-800 bg-slate-950/70 p-2.5">
+                <strong class="text-white">Menu não aparece:</strong>
+                <span class="text-slate-400"> Pressione o botão Menu (ou tecla M) e verifique o tempo de auto-ocultação.</span>
+              </div>
+              <div class="rounded-lg border border-slate-800 bg-slate-950/70 p-2.5">
+                <strong class="text-white">Controle não detectado:</strong>
+                <span class="text-slate-400"> Conecte via USB/Bluetooth e aperte qualquer botão para acordar a Gamepad API.</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <h3 class="mb-2 text-sm font-bold text-white flex items-center gap-2">
+              <i data-lucide="sparkles" class="h-4 w-4 text-purple-400"></i>
+              Roadmap &amp; Versões
+            </h3>
+            <div class="rounded-xl border border-slate-800 bg-slate-950/70 p-3 text-xs text-slate-300 space-y-1">
+              <div><strong class="text-cyan-300">Versão 1.0 (Atual):</strong> 5 padrões de assistência, menu OLED completo multinível, ajustes em tempo real, troca LT/RT ↔ L1/R1, perfis salvos e IA adaptativa de controle e mira.</div>
+              <div><strong class="text-slate-400">Planejado:</strong> Curvas de intensidade dinâmicas por distância, editor visual de padrões personalizados e sincronização em nuvem.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- GitHub Export Modal -->
+  <div id="githubModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
+    <div class="glass-card w-full max-w-lg rounded-2xl p-5 shadow-2xl">
+      <div class="mb-3 flex items-center justify-between">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <i data-lucide="github" class="h-5 w-5 text-cyan-400"></i>
+          Publicar no GitHub Pages
+        </h3>
+        <button id="closeGithubModalBtn" type="button" class="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white">
+          <i data-lucide="x" class="h-5 w-5"></i>
+        </button>
+      </div>
+      <p class="text-xs leading-relaxed text-slate-300">
+        Este aplicativo foi construído em arquivo único sem dependências de servidor. Para hospedar gratuitamente no GitHub Pages:
+      </p>
+      <ol class="mt-2.5 list-decimal space-y-1.5 pl-4 text-xs text-slate-300">
+        <li>Crie um repositório no GitHub (ex: <code class="rounded bg-slate-800 px-1 py-0.5 text-cyan-300">zen-controller-lab</code>).</li>
+        <li>Renomeie este arquivo para <code class="rounded bg-slate-800 px-1 py-0.5 text-cyan-300">index.html</code> e faça upload na branch <code class="rounded bg-slate-800 px-1 py-0.5 text-cyan-300">main</code>.</li>
+        <li>Em <strong>Settings → Pages</strong>, selecione a branch <code class="rounded bg-slate-800 px-1 py-0.5 text-cyan-300">main / root</code> e salve.</li>
+      </ol>
+      <div class="mt-4 flex flex-wrap gap-2">
+        <button id="downloadReadmeBtn" type="button" class="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-cyan-600 px-3 py-2 text-xs font-bold text-white hover:bg-cyan-500">
+          <i data-lucide="file-text" class="h-4 w-4"></i>
+          Baixar README.md
+        </button>
+        <button id="downloadConfigJsonBtn" type="button" class="flex-1 flex items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-bold text-slate-200 hover:border-cyan-500/60">
+          <i data-lucide="download" class="h-4 w-4"></i>
+          Exportar Config + IA (.json)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="pointer-events-none fixed bottom-4 right-4 z-50 flex flex-col gap-2"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================
+      // 1. TRIGONOMETRY LUT & LCG (50 Hz / 20 ms MATH ENGINE)
+      // =========================================================
+      const LUT_SIZE = 360;
+      const SIN_LUT = new Float32Array(LUT_SIZE);
+      const COS_LUT = new Float32Array(LUT_SIZE);
+      for (let i = 0; i < LUT_SIZE; i++) {
+        const rad = (i * Math.PI) / 180;
+        SIN_LUT[i] = Math.sin(rad);
+        COS_LUT[i] = Math.cos(rad);
+      }
+
+      function lutSin(deg) {
+        const idx = ((Math.round(deg) % LUT_SIZE) + LUT_SIZE) % LUT_SIZE;
+        return SIN_LUT[idx];
+      }
+      function lutCos(deg) {
+        const idx = ((Math.round(deg) % LUT_SIZE) + LUT_SIZE) % LUT_SIZE;
+        return COS_LUT[idx];
+      }
+
+      // Linear Congruential Generator (LCG)
+      let lcgSeed = 133742;
+      function lcgNext() {
+        lcgSeed = (1664525 * lcgSeed + 1013904223) >>> 0;
+        return (lcgSeed / 4294967295) * 2 - 1; // [-1, 1]
+      }
+
+      function clamp(val, min, max) {
+        return Math.max(min, Math.min(max, val));
+      }
+
+      // =========================================================
+      // 2. APPLICATION STATE & DEFAULTS
+      // =========================================================
+      const SHAPES = [
+        {
+          id: 0,
+          name: 'Círculo',
+          en: 'Circle',
+          desc: 'Círculo: Utiliza tabelas de consulta seno/cosseno para movimento circular suave em torno do alvo.',
+          formula: 'LUT Sin/Cos • Círculo Suave'
+        },
+        {
+          id: 1,
+          name: 'Triângulo',
+          en: 'Triangle',
+          desc: 'Triângulo: Varredura de três lados com interpolação linear nítida.',
+          formula: 'Varredura 3-Lados • Lerp Linear'
+        },
+        {
+          id: 2,
+          name: 'Espiral',
+          en: 'Spiral',
+          desc: 'Espiral: Raio crescente/decrescente (expansão e contração) com movimento circular.',
+          formula: 'Raio Dinâmico r(t) • LUT Sin/Cos'
+        },
+        {
+          id: 3,
+          name: 'Hélice',
+          en: 'Helix',
+          desc: 'Hélice: Ondas senoidais de dupla frequência projetadas em 2D para efeito 3D.',
+          formula: 'Dupla Frequência sin(ωt) + sin(2ωt)'
+        },
+        {
+          id: 4,
+          name: 'Assustado',
+          en: 'Scared',
+          desc: 'Assustado: Deslocamentos pseudoaleatórios (LCG) erráticos com movimento circular básico.',
+          formula: 'LCG Pseudoaleatório + Base Circular'
+        }
+      ];
+
+      const CURVES = ['Linear', 'Dynamic', 'Exponential', 'Standard'];
+
+      const DEFAULTS = {
+        scriptMode: 'complete', // 'shapes' | 'complete'
+        aimEnabled: true,
+        shape: 0,
+        intensity: 30,
+        speed: 2,
+        sensitivity: 100,
+        autoHide: true,
+        menuTimeout: 5,
+        triggerMode: 'LTRT', // 'LTRT' | 'L1R1'
+        deadzone: 5,
+        responseCurve: 'Dynamic',
+        brightness: 85,
+        contrast: 90,
+        screenSaver: true
+      };
+
+      const state = Object.assign({}, DEFAULTS, {
+        // Runtime
+        triggerLocked: false,
+        virtualTriggerHeld: false,
+        mouseActive: false,
+        mouseX: 0,
+        mouseY: 0,
+        // Stick raw & calibrated
+        rawLx: 0,
+        rawLy: 0,
+        rawRx: 0,
+        rawRy: 0,
+        rawLt: 0,
+        rawRt: 0,
+        rawL1: false,
+        rawR1: false,
+        calOffsetRx: 0,
+        calOffsetRy: 0,
+        // Pattern phase
+        phaseDeg: 0,
+        spiralPhase: 0,
+        patternDx: 0,
+        patternDy: 0,
+        assistActive: false,
+        cpuLoad: 34,
+        trail: [],
+        // OLED Menu state
+        menuOpen: false,
+        menuPage: 'MAIN', // MAIN, AIM, SETTINGS, CONTROLLER, DISPLAY, ABOUT
+        menuCursor: 0,
+        menuScroll: 0,
+        lastMenuInteraction: Date.now(),
+        blinkOn: true,
+        // Gamepad edge detection
+        prevButtons: {},
+        connectedGamepad: null,
+        // Target Drill
+        drillRunning: false,
+        drillStartTime: 0,
+        drillDurationMs: 15000,
+        targetX: 0,
+        targetY: 0,
+        targetVx: 0.45,
+        targetVy: 0.32,
+        drillSamples: [],
+        // Live telemetry buffer for AI
+        telemetryBuffer: []
+      });
+
+      // AI Persistent Memory
+      let aiMemory = {
+        generation: 1,
+        sessions: [], // { gen, accuracy, smoothness, drift, overshoot, shape, intensity, speed, timestamp }
+        patternWeights: [0.65, 0.50, 0.52, 0.58, 0.45],
+        lastRecommendation: null,
+        logs: []
+      };
+
+      let savedProfiles = [];
+
+      function loadStorage() {
+        try {
+          const savedCfg = localStorage.getItem('zenLab_config_v1');
+          if (savedCfg) {
+            const parsed = JSON.parse(savedCfg);
+            Object.keys(DEFAULTS).forEach((k) => {
+              if (parsed[k] !== undefined) state[k] = parsed[k];
+            });
+          }
+          const savedAi = localStorage.getItem('zenLab_ai_v1');
+          if (savedAi) {
+            const parsedAi = JSON.parse(savedAi);
+            if (parsedAi && typeof parsedAi.generation === 'number') {
+              aiMemory = Object.assign(aiMemory, parsedAi);
+            }
+          }
+          const profs = localStorage.getItem('zenLab_profiles_v1');
+          if (profs) {
+            const parsedProfs = JSON.parse(profs);
+            if (Array.isArray(parsedProfs)) savedProfiles = parsedProfs;
+          }
+        } catch (e) {
+          // Ignore sandboxed storage restrictions
+        }
+      }
+
+      function saveStorage() {
+        try {
+          const cfg = {};
+          Object.keys(DEFAULTS).forEach((k) => { cfg[k] = state[k]; });
+          localStorage.setItem('zenLab_config_v1', JSON.stringify(cfg));
+          localStorage.setItem('zenLab_ai_v1', JSON.stringify(aiMemory));
+          localStorage.setItem('zenLab_profiles_v1', JSON.stringify(savedProfiles));
+        } catch (e) {
+          // Ignore storage errors
+        }
+      }
+
+      // =========================================================
+      // 3. TOAST NOTIFICATIONS
+      // =========================================================
+      function showToast(message, type) {
+        const container = document.getElementById('toastContainer');
+        if (!container) return;
+        const colors = {
+          info: 'border-cyan-500/50 bg-slate-900/95 text-cyan-200',
+          success: 'border-emerald-500/50 bg-slate-900/95 text-emerald-200',
+          warn: 'border-amber-500/50 bg-slate-900/95 text-amber-200'
+        };
+        const el = document.createElement('div');
+        el.className = `pointer-events-auto rounded-xl border px-3.5 py-2 text-xs font-semibold shadow-xl transition-all duration-200 ${colors[type || 'info']}`;
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transform = 'translateY(8px)';
+          setTimeout(() => el.remove(), 220);
+        }, 2800);
+      }
+
+      // =========================================================
+      // 4. OLED MULTI-LEVEL MENU TREE
+      // =========================================================
+      function getMenuItems(page) {
+        if (page === 'MAIN') {
+          return [
+            { label: 'Aim Assist', type: 'nav', target: 'AIM' },
+            { label: 'Settings', type: 'nav', target: 'SETTINGS' },
+            { label: 'Controller', type: 'nav', target: 'CONTROLLER' },
+            { label: 'Display', type: 'nav', target: 'DISPLAY' },
+            { label: 'About', type: 'nav', target: 'ABOUT' },
+            { label: 'Exit', type: 'action', action: () => closeOledMenu() }
+          ];
+        }
+        if (page === 'AIM') {
+          return [
+            {
+              label: 'Aim Assist',
+              value: () => (state.aimEnabled ? 'ON' : 'OFF'),
+              adjust: () => { state.aimEnabled = !state.aimEnabled; }
+            },
+            {
+              label: 'Shape',
+              value: () => SHAPES[state.shape].en,
+              adjust: (dir) => { state.shape = (state.shape + dir + SHAPES.length) % SHAPES.length; }
+            },
+            {
+              label: 'Intensity',
+              value: () => `${state.intensity}%`,
+              adjust: (dir) => { state.intensity = clamp(state.intensity + dir * 5, 10, 100); }
+            },
+            {
+              label: 'Speed',
+              value: () => `${state.speed}x`,
+              adjust: (dir) => { state.speed = clamp(state.speed + dir, 1, 10); }
+            },
+            { label: 'Back', type: 'nav', target: 'MAIN' }
+          ];
+        }
+        if (page === 'SETTINGS') {
+          return [
+            {
+              label: 'Sensitivity',
+              value: () => `${state.sensitivity}%`,
+              adjust: (dir) => { state.sensitivity = clamp(state.sensitivity + dir * 5, 50, 150); }
+            },
+            {
+              label: 'Auto Hide',
+              value: () => (state.autoHide ? 'ON' : 'OFF'),
+              adjust: () => { state.autoHide = !state.autoHide; }
+            },
+            {
+              label: 'Timeout',
+              value: () => `${state.menuTimeout}s`,
+              adjust: (dir) => { state.menuTimeout = clamp(state.menuTimeout + dir, 2, 10); }
+            },
+            {
+              label: 'Reset All',
+              type: 'action',
+              action: () => resetToDefaults()
+            },
+            { label: 'Back', type: 'nav', target: 'MAIN' }
+          ];
+        }
+        if (page === 'CONTROLLER') {
+          return [
+            {
+              label: 'Trigger',
+              value: () => (state.triggerMode === 'LTRT' ? 'LT/RT' : 'L1/R1'),
+              adjust: () => { state.triggerMode = state.triggerMode === 'LTRT' ? 'L1R1' : 'LTRT'; }
+            },
+            {
+              label: 'Deadzone',
+              value: () => `${state.deadzone}%`,
+              adjust: (dir) => { state.deadzone = clamp(state.deadzone + dir, 0, 25); }
+            },
+            {
+              label: 'Curve',
+              value: () => state.responseCurve.slice(0, 6),
+              adjust: (dir) => {
+                const idx = CURVES.indexOf(state.responseCurve);
+                state.responseCurve = CURVES[(idx + dir + CURVES.length) % CURVES.length];
+              }
+            },
+            {
+              label: 'Calibrate',
+              type: 'action',
+              action: () => calibrateController()
+            },
+            { label: 'Back', type: 'nav', target: 'MAIN' }
+          ];
+        }
+        if (page === 'DISPLAY') {
+          return [
+            {
+              label: 'Brightness',
+              value: () => `${state.brightness}%`,
+              adjust: (dir) => { state.brightness = clamp(state.brightness + dir * 5, 20, 100); }
+            },
+            {
+              label: 'Contrast',
+              value: () => `${state.contrast}%`,
+              adjust: (dir) => { state.contrast = clamp(state.contrast + dir * 5, 30, 100); }
+            },
+            {
+              label: 'ScreenSave',
+              value: () => (state.screenSaver ? 'ON' : 'OFF'),
+              adjust: () => { state.screenSaver = !state.screenSaver; }
+            },
+            { label: 'Back', type: 'nav', target: 'MAIN' }
+          ];
+        }
+        return [
+          { label: 'Zen Sys v1.0', type: 'info' },
+          { label: 'Rate: 50Hz/20ms', type: 'info' },
+          { label: `AI Gen: ${aiMemory.generation}`, type: 'info' },
+          { label: 'Back', type: 'nav', target: 'MAIN' }
+        ];
+      }
+
+      function touchMenuActivity() {
+        state.lastMenuInteraction = Date.now();
+      }
+
+      function openOledMenu(targetPage) {
+        if (state.scriptMode === 'shapes') {
+          showToast('Menu OLED completo está disponível no modo 2 (complete_zen_system).', 'warn');
+          return;
+        }
+        state.menuOpen = true;
+        state.menuPage = targetPage || 'MAIN';
+        state.menuCursor = 0;
+        state.menuScroll = 0;
+        touchMenuActivity();
+        syncUI();
+      }
+
+      function closeOledMenu() {
+        state.menuOpen = false;
+        syncUI();
+      }
+
+      function handleControlCommand(cmd) {
+        touchMenuActivity();
+        if (cmd === 'MENU') {
+          if (state.menuOpen) closeOledMenu();
+          else openOledMenu('MAIN');
+          return;
+        }
+        if (cmd === 'VIEW') {
+          if (state.menuOpen && state.menuPage === 'SETTINGS') closeOledMenu();
+          else openOledMenu('SETTINGS');
+          return;
+        }
+
+        // Quick Controls when menu is hidden
+        if (!state.menuOpen) {
+          if (cmd === 'UP') {
+            state.shape = (state.shape - 1 + SHAPES.length) % SHAPES.length;
+            showToast(`Padrão alterado: ${SHAPES[state.shape].name}`, 'info');
+          } else if (cmd === 'DOWN') {
+            state.shape = (state.shape + 1) % SHAPES.length;
+            showToast(`Padrão alterado: ${SHAPES[state.shape].name}`, 'info');
+          } else if (cmd === 'LEFT') {
+            state.intensity = clamp(state.intensity - 5, 10, 100);
+          } else if (cmd === 'RIGHT') {
+            state.intensity = clamp(state.intensity + 5, 10, 100);
+          }
+          saveStorage();
+          syncUI();
+          return;
+        }
+
+        // Menu Navigation when OLED Menu is open
+        const items = getMenuItems(state.menuPage);
+        const visibleRows = 4;
+
+        if (cmd === 'UP') {
+          state.menuCursor = (state.menuCursor - 1 + items.length) % items.length;
+        } else if (cmd === 'DOWN') {
+          state.menuCursor = (state.menuCursor + 1) % items.length;
+        } else if (cmd === 'LEFT' || cmd === 'RIGHT') {
+          const dir = cmd === 'RIGHT' ? 1 : -1;
+          const item = items[state.menuCursor];
+          if (item && item.adjust) {
+            item.adjust(dir);
+            saveStorage();
+          } else if (cmd === 'RIGHT' && item && item.type === 'nav') {
+            state.menuPage = item.target;
+            state.menuCursor = 0;
+            state.menuScroll = 0;
+          } else if (cmd === 'LEFT' && state.menuPage !== 'MAIN') {
+            state.menuPage = 'MAIN';
+            state.menuCursor = 0;
+            state.menuScroll = 0;
+          }
+        } else if (cmd === 'CONFIRM') {
+          const item = items[state.menuCursor];
+          if (item) {
+            if (item.type === 'nav') {
+              state.menuPage = item.target;
+              state.menuCursor = 0;
+              state.menuScroll = 0;
+            } else if (item.type === 'action' && item.action) {
+              item.action();
+            } else if (item.adjust) {
+              item.adjust(1);
+              saveStorage();
+            }
+          }
+        } else if (cmd === 'BACK') {
+          if (state.menuPage === 'MAIN') closeOledMenu();
+          else {
+            state.menuPage = 'MAIN';
+            state.menuCursor = 0;
+            state.menuScroll = 0;
+          }
+        }
+
+        // Adjust scroll window
+        if (state.menuCursor < state.menuScroll) {
+          state.menuScroll = state.menuCursor;
+        } else if (state.menuCursor >= state.menuScroll + visibleRows) {
+          state.menuScroll = state.menuCursor - visibleRows + 1;
+        }
+        syncUI();
+      }
+
+      // =========================================================
+      // 5. PATTERN ENGINE (50 Hz / 20 ms)
+      // =========================================================
+      function applyResponseCurve(val) {
+        const sign = val < 0 ? -1 : 1;
+        const mag = Math.abs(val);
+        const dz = state.deadzone / 100;
+        if (mag <= dz) return 0;
+        const norm = clamp((mag - dz) / Math.max(0.01, 1 - dz), 0, 1);
+        let curved = norm;
+        if (state.responseCurve === 'Dynamic') {
+          // S-curve: smooth micro-aim + strong mid/outer acceleration
+          curved = norm * norm * (3 - 2 * norm);
+        } else if (state.responseCurve === 'Exponential') {
+          curved = Math.pow(norm, 2.1);
+        } else if (state.responseCurve === 'Standard') {
+          curved = Math.pow(norm, 1.45);
+        }
+        return clamp(sign * curved * (state.sensitivity / 100), -1, 1);
+      }
+
+      function computePatternStep() {
+        // Advance phase at 50 Hz (dt = 20ms)
+        const degPerTick = state.speed * 4.5;
+        state.phaseDeg = (state.phaseDeg + degPerTick) % 360;
+        state.spiralPhase = (state.spiralPhase + state.speed * 0.03) % (Math.PI * 2);
+
+        const amp = (state.intensity / 100) * 0.35; // normalized stick space [-1, 1]
+        let dx = 0;
+        let dy = 0;
+        let cpuBase = state.scriptMode === 'complete' ? 32 : 22;
+
+        if (state.assistActive && state.aimEnabled) {
+          if (state.shape === 0) {
+            // Circle
+            dx = lutCos(state.phaseDeg) * amp;
+            dy = lutSin(state.phaseDeg) * amp;
+            cpuBase += 10;
+          } else if (state.shape === 1) {
+            // Triangle: 3-side linear interpolation
+            const p = (state.phaseDeg / 360) * 3;
+            const seg = Math.floor(p) % 3;
+            const t = p - Math.floor(p);
+            const verts = [
+              [0, -1],
+              [0.866, 0.5],
+              [-0.866, 0.5]
+            ];
+            const v0 = verts[seg];
+            const v1 = verts[(seg + 1) % 3];
+            dx = (v0[0] + (v1[0] - v0[0]) * t) * amp;
+            dy = (v0[1] + (v1[1] - v0[1]) * t) * amp;
+            cpuBase += 14;
+          } else if (state.shape === 2) {
+            // Spiral: expanding/contracting radius
+            const r = (0.25 + 0.75 * (0.5 + 0.5 * Math.sin(state.spiralPhase))) * amp;
+            dx = lutCos(state.phaseDeg) * r;
+            dy = lutSin(state.phaseDeg) * r;
+            cpuBase += 18;
+          } else if (state.shape === 3) {
+            // Helix: dual-frequency sine projection
+            dx = lutCos(state.phaseDeg) * amp;
+            dy = (0.65 * lutSin(state.phaseDeg * 2) + 0.35 * lutSin(state.phaseDeg)) * amp;
+            cpuBase += 22;
+          } else {
+            // Scared: LCG random offsets + circular base
+            const baseDx = lutCos(state.phaseDeg) * amp * 0.45;
+            const baseDy = lutSin(state.phaseDeg) * amp * 0.45;
+            dx = baseDx + lcgNext() * amp * 0.75;
+            dy = baseDy + lcgNext() * amp * 0.75;
+            cpuBase += 25;
+          }
+        }
+
+        if (state.menuOpen) cpuBase += 12;
+        state.cpuLoad = clamp(Math.round(cpuBase + state.speed * 1.4), 15, 78);
+        state.patternDx = clamp(dx, -1, 1);
+        state.patternDy = clamp(dy, -1, 1);
+      }
+
+      // =========================================================
+      // 6. GAMEPAD API POLLING
+      // =========================================================
+      function pollGamepad() {
+        const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+        let activePad = null;
+        for (let i = 0; i < pads.length; i++) {
+          if (pads[i] && pads[i].connected) {
+            activePad = pads[i];
+            break;
+          }
+        }
+
+        const dot = document.getElementById('gamepadDot');
+        const nameEl = document.getElementById('gamepadName');
+
+        if (!activePad) {
+          state.connectedGamepad = null;
+          if (dot) dot.className = 'h-2.5 w-2.5 rounded-full bg-amber-400 animate-pulse';
+          if (nameEl) nameEl.textContent = 'Modo Mouse/Teclado (Plugue controle)';
+          return;
+        }
+
+        state.connectedGamepad = activePad.id;
+        if (dot) dot.className = 'h-2.5 w-2.5 rounded-full bg-emerald-400';
+        if (nameEl) nameEl.textContent = activePad.id.split('(')[0].trim() || 'Controle Conectado';
+
+        // Standard mapping
+        state.rawLx = activePad.axes[0] || 0;
+        state.rawLy = activePad.axes[1] || 0;
+        state.rawRx = activePad.axes[2] || 0;
+        state.rawRy = activePad.axes[3] || 0;
+
+        const btns = activePad.buttons || [];
+        const bVal = (idx) => (btns[idx] ? btns[idx].value : 0);
+        const bPressed = (idx) => Boolean(btns[idx] && btns[idx].pressed);
+
+        state.rawL1 = bPressed(4);
+        state.rawR1 = bPressed(5);
+        state.rawLt = bVal(6);
+        state.rawRt = bVal(7);
+
+        let pressedCount = 0;
+        for (let i = 0; i < btns.length; i++) {
+          if (btns[i].pressed) pressedCount++;
+        }
+        const rawCountEl = document.getElementById('rawButtonsCount');
+        if (rawCountEl) rawCountEl.textContent = `${pressedCount} botões ativos`;
+
+        // Edge-triggered menu/d-pad controls
+        const edgeMap = [
+          { idx: 12, cmd: 'UP' },
+          { idx: 13, cmd: 'DOWN' },
+          { idx: 14, cmd: 'LEFT' },
+          { idx: 15, cmd: 'RIGHT' },
+          { idx: 0, cmd: 'CONFIRM' },
+          { idx: 1, cmd: 'BACK' },
+          { idx: 9, cmd: 'MENU' },
+          { idx: 8, cmd: 'VIEW' }
+        ];
+
+        edgeMap.forEach(({ idx, cmd }) => {
+          const now = bPressed(idx);
+          const prev = Boolean(state.prevButtons[idx]);
+          if (now && !prev) {
+            handleControlCommand(cmd);
+          }
+          state.prevButtons[idx] = now;
+        });
+      }
+
+      // =========================================================
+      // 7. 50 Hz ENGINE TICK (20 ms)
+      // =========================================================
+      let tickCounter = 0;
+
+      function engineTick() {
+        tickCounter++;
+        pollGamepad();
+
+        // Auto-hide OLED menu check
+        if (state.menuOpen && state.autoHide) {
+          const elapsedSec = (Date.now() - state.lastMenuInteraction) / 1000;
+          if (elapsedSec >= state.menuTimeout) {
+            state.menuOpen = false;
+            syncUI();
+          }
+        }
+
+        // Blink cursor every 360ms (18 ticks)
+        if (tickCounter % 18 === 0) {
+          state.blinkOn = !state.blinkOn;
+        }
+
+        // Determine if trigger activates Aim Assist
+        const physicalTrigger = state.triggerMode === 'LTRT'
+          ? (state.rawLt > 0.25 || state.rawRt > 0.25)
+          : (state.rawL1 || state.rawR1);
+
+        state.assistActive = state.aimEnabled && (physicalTrigger || state.virtualTriggerHeld || state.triggerLocked);
+
+        computePatternStep();
+
+        // Combine calibrated stick / mouse input with pattern delta
+        let baseRx = state.connectedGamepad ? (state.rawRx - state.calOffsetRx) : 0;
+        let baseRy = state.connectedGamepad ? (state.rawRy - state.calOffsetRy) : 0;
+        if (state.mouseActive) {
+          baseRx = state.mouseX;
+          baseRy = state.mouseY;
+        }
+
+        const curvedRx = applyResponseCurve(baseRx);
+        const curvedRy = applyResponseCurve(baseRy);
+
+        const finalRx = clamp(curvedRx + state.patternDx, -1, 1);
+        const finalRy = clamp(curvedRy + state.patternDy, -1, 1);
+
+        // Save trail
+        state.trail.push({ x: finalRx, y: finalRy, active: state.assistActive });
+        if (state.trail.length > 75) state.trail.shift();
+
+        // Record telemetry sample for AI
+        const restMag = Math.hypot(state.rawRx - state.calOffsetRx, state.rawRy - state.calOffsetRy);
+        state.telemetryBuffer.push({
+          rawRx: state.rawRx,
+          rawRy: state.rawRy,
+          finalRx,
+          finalRy,
+          restMag,
+          assist: state.assistActive
+        });
+        if (state.telemetryBuffer.length > 300) state.telemetryBuffer.shift();
+
+        // Update Target Drill if running
+        if (state.drillRunning) {
+          const elapsed = Date.now() - state.drillStartTime;
+          const remaining = Math.max(0, (state.drillDurationMs - elapsed) / 1000);
+          const timerEl = document.getElementById('drillTimer');
+          if (timerEl) timerEl.textContent = `${remaining.toFixed(1)}s`;
+
+          // Move target smoothly inside [-0.68, 0.68]
+          state.targetX += state.targetVx * 0.02;
+          state.targetY += state.targetVy * 0.02;
+          if (state.targetX > 0.68 || state.targetX < -0.68) state.targetVx *= -1;
+          if (state.targetY > 0.62 || state.targetY < -0.62) state.targetVy *= -1;
+
+          const err = Math.hypot(finalRx - state.targetX, finalRy - state.targetY);
+          const hitScore = clamp(1 - err / 0.55, 0, 1);
+          state.drillSamples.push({ err, hitScore, fx: finalRx, fy: finalRy });
+
+          const avgAcc = state.drillSamples.reduce((s, d) => s + d.hitScore, 0) / Math.max(1, state.drillSamples.length);
+          const liveAccEl = document.getElementById('drillLiveAcc');
+          if (liveAccEl) liveAccEl.textContent = `${Math.round(avgAcc * 100)}%`;
+
+          if (elapsed >= state.drillDurationMs) {
+            finishTargetDrill();
+          }
+        }
+
+        // Render canvases & HUD readouts
+        drawAimCanvas(curvedRx, curvedRy, finalRx, finalRy);
+        drawOledCanvas();
+        updateLiveReadouts(finalRx, finalRy);
+      }
+
+      // =========================================================
+      // 8. CANVAS RENDERERS (AIM OSCILLOSCOPE + OLED 128x64)
+      // =========================================================
+      function drawAimCanvas(rawX, rawY, outX, outY) {
+        const canvas = document.getElementById('aimCanvas');
+        if (!canvas) return;
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.round(rect.width * dpr);
+        const h = Math.round(rect.height * dpr);
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+        }
+
+        const ctx = canvas.getContext('2d');
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        const cw = rect.width;
+        const ch = rect.height;
+        const cx = cw / 2;
+        const cy = ch / 2;
+        const radius = Math.min(cw, ch) * 0.41;
+
+        // Background
+        ctx.fillStyle = '#040812';
+        ctx.fillRect(0, 0, cw, ch);
+
+        // Tactical Grid
+        ctx.strokeStyle = 'rgba(30, 41, 59, 0.55)';
+        ctx.lineWidth = 1;
+        const step = 28;
+        for (let x = cx % step; x < cw; x += step) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ch); ctx.stroke();
+        }
+        for (let y = cy % step; y < ch; y += step) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cw, y); ctx.stroke();
+        }
+
+        // Crosshair axes
+        ctx.strokeStyle = 'rgba(71, 85, 105, 0.6)';
+        ctx.beginPath();
+        ctx.moveTo(cx - radius - 16, cy); ctx.lineTo(cx + radius + 16, cy);
+        ctx.moveTo(cx, cy - radius - 16); ctx.lineTo(cx, cy + radius + 16);
+        ctx.stroke();
+
+        // Outer Stick Boundary
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Deadzone ring
+        const dzRadius = radius * (state.deadzone / 100);
+        if (dzRadius > 1) {
+          ctx.fillStyle = 'rgba(245, 158, 11, 0.10)';
+          ctx.strokeStyle = 'rgba(245, 158, 11, 0.55)';
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.arc(cx, cy, dzRadius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // Target (when drill is running)
+        if (state.drillRunning) {
+          const tx = cx + state.targetX * radius;
+          const ty = cy + state.targetY * radius;
+          ctx.fillStyle = 'rgba(244, 63, 94, 0.22)';
+          ctx.strokeStyle = '#fb7185';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(tx, ty, 18, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#fda4af';
+          ctx.beginPath();
+          ctx.arc(tx, ty, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Trail
+        for (let i = 1; i < state.trail.length; i++) {
+          const p0 = state.trail[i - 1];
+          const p1 = state.trail[i];
+          const alpha = (i / state.trail.length) * 0.85;
+          ctx.strokeStyle = p1.active
+            ? `rgba(34, 211, 238, ${alpha.toFixed(2)})`
+            : `rgba(148, 163, 184, ${(alpha * 0.45).toFixed(2)})`;
+          ctx.lineWidth = p1.active ? 2.5 : 1.5;
+          ctx.beginPath();
+          ctx.moveTo(cx + p0.x * radius, cy + p0.y * radius);
+          ctx.lineTo(cx + p1.x * radius, cy + p1.y * radius);
+          ctx.stroke();
+        }
+
+        // Raw stick dot
+        const rxPx = cx + rawX * radius;
+        const ryPx = cy + rawY * radius;
+        ctx.fillStyle = '#94a3b8';
+        ctx.beginPath();
+        ctx.arc(rxPx, ryPx, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Output modulated crosshair
+        const oxPx = cx + outX * radius;
+        const oyPx = cy + outY * radius;
+        ctx.strokeStyle = state.assistActive ? '#22d3ee' : '#cbd5e1';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(oxPx, oyPx, 9, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = state.assistActive ? '#67e8f9' : '#f8fafc';
+        ctx.beginPath();
+        ctx.arc(oxPx, oyPx, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      function drawOledCanvas() {
+        const canvas = document.getElementById('oledCanvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        const w = canvas.width;
+        const h = canvas.height;
+
+        // Apply OLED brightness & contrast visually
+        canvas.style.filter = `brightness(${state.brightness}%) contrast(${state.contrast}%)`;
+
+        // Clear OLED screen
+        ctx.fillStyle = '#030a14';
+        ctx.fillRect(0, 0, w, h);
+
+        // Idle Screen Saver check (when menu closed & inactive > 25s)
+        const idleSec = (Date.now() - state.lastMenuInteraction) / 1000;
+        if (!state.menuOpen && state.screenSaver && !state.assistActive && idleSec > 25) {
+          const sx = 192 + Math.cos(Date.now() / 900) * 110;
+          const sy = 96 + Math.sin(Date.now() / 650) * 52;
+          ctx.fillStyle = '#22d3ee';
+          ctx.font = 'bold 16px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText('ZEN OLED', sx, sy);
+          ctx.font = '11px "JetBrains Mono", monospace';
+          ctx.fillStyle = '#67e8f9';
+          ctx.fillText('PRESS MENU', sx, sy + 18);
+          ctx.textAlign = 'left';
+          return;
+        }
+
+        // Top Header Bar on OLED
+        ctx.fillStyle = '#0e2a3d';
+        ctx.fillRect(0, 0, w, 30);
+        ctx.fillStyle = '#67e8f9';
+        ctx.font = 'bold 13px "JetBrains Mono", monospace';
+
+        if (state.menuOpen) {
+          const titleMap = {
+            MAIN: 'MAIN MENU',
+            AIM: 'AIM ASSIST',
+            SETTINGS: 'SETTINGS',
+            CONTROLLER: 'CONTROLLER',
+            DISPLAY: 'OLED DISPLAY',
+            ABOUT: 'ABOUT ZEN'
+          };
+          ctx.fillText(`> ${titleMap[state.menuPage] || 'MENU'}`, 10, 20);
+          ctx.textAlign = 'right';
+          ctx.fillStyle = state.assistActive ? '#34d399' : '#94a3b8';
+          ctx.fillText(state.assistActive ? '[ACT]' : '[RDY]', w - 10, 20);
+          ctx.textAlign = 'left';
+
+          // Render Menu Items with scroll (4 rows visible)
+          const items = getMenuItems(state.menuPage);
+          const visibleRows = 4;
+          const rowH = 36;
+          for (let i = 0; i < visibleRows; i++) {
+            const idx = state.menuScroll + i;
+            if (idx >= items.length) break;
+            const item = items[idx];
+            const y = 38 + i * rowH;
+            const selected = idx === state.menuCursor;
+
+            if (selected) {
+              ctx.fillStyle = '#22d3ee';
+              ctx.fillRect(6, y, w - 18, rowH - 5);
+              ctx.fillStyle = '#020810';
+            } else {
+              ctx.fillStyle = '#e0f2fe';
+            }
+
+            const cursorPrefix = selected ? (state.blinkOn ? '> ' : '  ') : '  ';
+            ctx.font = selected ? 'bold 14px "JetBrains Mono", monospace' : '14px "JetBrains Mono", monospace';
+            ctx.fillText(`${cursorPrefix}${item.label}`, 12, y + 21);
+
+            if (item.value) {
+              ctx.textAlign = 'right';
+              ctx.fillText(`[${item.value()}]`, w - 22, y + 21);
+              ctx.textAlign = 'left';
+            }
+          }
+
+          // Scrollbar indicator
+          if (items.length > visibleRows) {
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(w - 8, 38, 4, h - 46);
+            const barH = Math.max(20, ((h - 46) * visibleRows) / items.length);
+            const barY = 38 + ((h - 46 - barH) * state.menuScroll) / Math.max(1, items.length - visibleRows);
+            ctx.fillStyle = '#22d3ee';
+            ctx.fillRect(w - 8, barY, 4, barH);
+          }
+        } else {
+          // Status HUD when menu is hidden
+          const modeTitle = state.scriptMode === 'complete' ? 'COMPLETE ZEN v1.0' : 'AIM SHAPES GPC';
+          ctx.fillText(modeTitle, 10, 20);
+          ctx.textAlign = 'right';
+          ctx.fillStyle = state.assistActive ? '#34d399' : '#64748b';
+          ctx.fillText(state.assistActive ? '● ACTIVE' : '○ IDLE', w - 10, 20);
+          ctx.textAlign = 'left';
+
+          // Status lines
+          ctx.fillStyle = '#e0f2fe';
+          ctx.font = 'bold 16px "JetBrains Mono", monospace';
+          ctx.fillText(`SHAPE: ${SHAPES[state.shape].en.toUpperCase()}`, 12, 62);
+
+          ctx.font = '14px "JetBrains Mono", monospace';
+          ctx.fillStyle = '#67e8f9';
+          ctx.fillText(`INT: ${state.intensity}%   SPD: ${state.speed}x`, 12, 92);
+          ctx.fillText(`TRIG: ${state.triggerMode === 'LTRT' ? 'LT/RT' : 'L1/R1'}  SENS: ${state.sensitivity}%`, 12, 118);
+
+          // Intensity progress bar
+          ctx.strokeStyle = '#0ea5e9';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(12, 134, w - 24, 14);
+          ctx.fillStyle = state.assistActive ? '#34d399' : '#22d3ee';
+          ctx.fillRect(14, 136, ((w - 28) * state.intensity) / 100, 10);
+
+          // Footer hint
+          ctx.fillStyle = '#7dd3fc';
+          ctx.font = '11px "JetBrains Mono", monospace';
+          ctx.fillText(`AI GEN ${aiMemory.generation} | CPU ${state.cpuLoad}% | [MENU] OPEN`, 12, 174);
+        }
+      }
+
+      // =========================================================
+      // 9. ADAPTIVE AI ENGINE (ANALYZE, LEARN, EVOLVE)
+      // =========================================================
+      let aiChartInstance = null;
+
+      function startTargetDrill() {
+        state.drillRunning = true;
+        state.drillStartTime = Date.now();
+        state.drillSamples = [];
+        state.targetX = 0;
+        state.targetY = 0;
+        const hud = document.getElementById('drillHud');
+        if (hud) hud.classList.remove('hidden');
+        const btnText = document.getElementById('drillBtnText');
+        if (btnText) btnText.textContent = 'Parar Treino';
+        showToast('Treino IA iniciado! Acompanhe o alvo vermelho por 15s.', 'info');
+      }
+
+      function finishTargetDrill() {
+        state.drillRunning = false;
+        const hud = document.getElementById('drillHud');
+        if (hud) hud.classList.add('hidden');
+        const btnText = document.getElementById('drillBtnText');
+        if (btnText) btnText.textContent = 'Iniciar Treino IA (15s)';
+        runAiAnalysis(true);
+        showToast('Treino concluído! A IA analisou sua mira e evoluiu.', 'success');
+      }
+
+      function runAiAnalysis(fromDrill) {
+        const samples = fromDrill && state.drillSamples.length > 10 ? state.drillSamples : null;
+        const buf = state.telemetryBuffer;
+
+        // 1. Measure resting drift
+        const quietSamples = buf.filter((s) => Math.hypot(s.rawRx, s.rawRy) < 0.25);
+        const avgDrift = quietSamples.length > 0
+          ? quietSamples.reduce((a, b) => a + b.restMag, 0) / quietSamples.length
+          : 0.025;
+        const driftPct = clamp(Number((avgDrift * 100).toFixed(1)), 0, 22);
+
+        // 2. Measure smoothness & jitter (second derivative / step delta)
+        let jitterSum = 0;
+        let stepCount = 0;
+        const sourcePts = samples || buf.map((b) => ({ fx: b.finalRx, fy: b.finalRy }));
+        for (let i = 2; i < sourcePts.length; i++) {
+          const dx1 = sourcePts[i].fx - sourcePts[i - 1].fx;
+          const dy1 = sourcePts[i].fy - sourcePts[i - 1].fy;
+          const dx0 = sourcePts[i - 1].fx - sourcePts[i - 2].fx;
+          const dy0 = sourcePts[i - 1].fy - sourcePts[i - 2].fy;
+          jitterSum += Math.hypot(dx1 - dx0, dy1 - dy0);
+          stepCount++;
+        }
+        const avgJitter = stepCount > 0 ? jitterSum / stepCount : 0.04;
+        const overshootPct = clamp(Math.round(avgJitter * 220 + (state.intensity > 65 ? (state.intensity - 65) * 0.4 : 0)), 4, 92);
+        const smoothnessPct = clamp(Math.round(100 - overshootPct * 0.85), 18, 99);
+
+        // 3. Measure accuracy
+        let accuracyPct = 0;
+        if (samples) {
+          const meanHit = samples.reduce((s, d) => s + d.hitScore, 0) / Math.max(1, samples.length);
+          accuracyPct = clamp(Math.round(meanHit * 100), 10, 99);
+        } else {
+          // Heuristic baseline from current stability & calibration fit
+          const dzPenalty = driftPct > state.deadzone ? (driftPct - state.deadzone) * 3 : 0;
+          const intPenalty = Math.abs(state.intensity - 35) * 0.35;
+          accuracyPct = clamp(Math.round(82 - dzPenalty - intPenalty - overshootPct * 0.25 + aiMemory.generation * 1.8), 35, 97);
+        }
+
+        // 4. Adaptive Learning & Recommendation Synthesis
+        let recShape = state.shape;
+        let recIntensity = state.intensity;
+        let recSpeed = state.speed;
+        let recDeadzone = state.deadzone;
+        let recCurve = state.responseCurve;
+        const reasons = [];
+
+        if (driftPct > state.deadzone) {
+          recDeadzone = clamp(Math.ceil(driftPct + 2), 3, 20);
+          reasons.push(`Drift de ${driftPct}% superou a zona morta (${state.deadzone}%) → subir Deadzone para ${recDeadzone}%.`);
+        } else if (state.deadzone > driftPct + 6 && state.deadzone > 5) {
+          recDeadzone = clamp(Math.max(4, Math.ceil(driftPct + 3)), 3, 20);
+          reasons.push(`Zona morta folgada → reduzir para ${recDeadzone}% para micro-correções mais rápidas.`);
+        }
+
+        if (overshootPct > 42) {
+          recIntensity = clamp(state.intensity - 10, 15, 85);
+          recSpeed = clamp(state.speed - 1, 1, 8);
+          recCurve = 'Exponential';
+          reasons.push(`Overshoot/tremor alto (${overshootPct}%) → reduzir intensidade para ${recIntensity}%, velocidade para ${recSpeed}x e curva Exponencial.`);
+        } else if (accuracyPct < 65 && state.intensity < 30) {
+          recIntensity = clamp(state.intensity + 10, 20, 60);
+          recCurve = 'Dynamic';
+          reasons.push(`Efeito baixo no rastreamento (${accuracyPct}%) → elevar intensidade para ${recIntensity}% e usar curva Dinâmica.`);
+        } else if (accuracyPct >= 78) {
+          reasons.push(`Boa sincronia com o padrão ${SHAPES[state.shape].name} (${accuracyPct}%). Refinamento fino aplicado.`);
+        } else {
+          // Explore best performing shape weight
+          let bestIdx = 0;
+          for (let i = 1; i < aiMemory.patternWeights.length; i++) {
+            if (aiMemory.patternWeights[i] > aiMemory.patternWeights[bestIdx]) bestIdx = i;
+          }
+          if (bestIdx !== state.shape) {
+            recShape = bestIdx;
+            reasons.push(`Histórico da IA indica maior estabilidade com o padrão ${SHAPES[bestIdx].name}.`);
+          }
+        }
+
+        // Update pattern weight via exponential moving average (reinforcement update)
+        const reward = (accuracyPct * 0.65 + smoothnessPct * 0.35) / 100;
+        aiMemory.patternWeights[state.shape] = Number(
+          clamp(aiMemory.patternWeights[state.shape] * 0.65 + reward * 0.35, 0.1, 0.99).toFixed(2)
+        );
+
+        aiMemory.generation += 1;
+        const sessionEntry = {
+          gen: aiMemory.generation,
+          accuracy: accuracyPct,
+          smoothness: smoothnessPct,
+          drift: driftPct,
+          overshoot: overshootPct,
+          shape: state.shape,
+          intensity: state.intensity,
+          speed: state.speed,
+          timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+        };
+        aiMemory.sessions.push(sessionEntry);
+        if (aiMemory.sessions.length > 20) aiMemory.sessions.shift();
+
+        aiMemory.lastRecommendation = {
+          shape: recShape,
+          intensity: recIntensity,
+          speed: recSpeed,
+          deadzone: recDeadzone,
+          responseCurve: recCurve,
+          summary: reasons.join(' ') || 'Parâmetros equilibrados para o seu estilo atual.'
+        };
+
+        aiMemory.logs.unshift(
+          `[Gen ${aiMemory.generation} • ${sessionEntry.timestamp}] Acc ${accuracyPct}% | Suav ${smoothnessPct}% | Drift ${driftPct}% → ${aiMemory.lastRecommendation.summary}`
+        );
+        if (aiMemory.logs.length > 15) aiMemory.logs.pop();
+
+        saveStorage();
+        renderAiDashboard();
+        syncUI();
+      }
+
+      function applyAiRecommendation() {
+        const rec = aiMemory.lastRecommendation;
+        if (!rec) return;
+        state.shape = rec.shape;
+        state.intensity = rec.intensity;
+        state.speed = rec.speed;
+        state.deadzone = rec.deadzone;
+        state.responseCurve = rec.responseCurve;
+        saveStorage();
+        syncUI();
+        showToast(`Otimização da IA (Gen ${aiMemory.generation}) aplicada!`, 'success');
+      }
+
+      function renderAiDashboard() {
+        const last = aiMemory.sessions[aiMemory.sessions.length - 1];
+        const genBadge = document.getElementById('aiGenBadge');
+        if (genBadge) genBadge.textContent = `GEN ${aiMemory.generation}`;
+
+        const statAiLevel = document.getElementById('statAiLevel');
+        if (statAiLevel) statAiLevel.textContent = `Gen ${aiMemory.generation} • ${last ? last.accuracy + '%' : '--%'}`;
+
+        document.getElementById('aiMetricAcc').textContent = last ? `${last.accuracy}%` : '--%';
+        document.getElementById('aiMetricSmooth').textContent = last ? `${last.smoothness}%` : '--%';
+        document.getElementById('aiMetricDrift').textContent = last ? `${last.drift}%` : '0.0%';
+        document.getElementById('aiMetricOvershoot').textContent = last ? `${last.overshoot}%` : '0.0%';
+        document.getElementById('aiSessionCount').textContent = String(aiMemory.sessions.length);
+
+        const conf = clamp(50 + aiMemory.sessions.length * 6, 50, 98);
+        document.getElementById('aiConfidenceLabel').textContent = `Confiança: ${conf}%`;
+
+        const diagEl = document.getElementById('aiDiagnosisText');
+        const diffEl = document.getElementById('aiProposedDiff');
+        const applyBtn = document.getElementById('applyAiRecBtn');
+
+        if (aiMemory.lastRecommendation) {
+          const r = aiMemory.lastRecommendation;
+          diagEl.textContent = r.summary;
+          diffEl.classList.remove('hidden');
+          diffEl.textContent = `Sugestão IA → Padrão: ${SHAPES[r.shape].name} | Int: ${r.intensity}% | Vel: ${r.speed}x | Deadzone: ${r.deadzone}% | Curva: ${r.responseCurve}`;
+          applyBtn.disabled = false;
+        } else {
+          diffEl.classList.add('hidden');
+          applyBtn.disabled = true;
+        }
+
+        // Pattern weights cards
+        const weightsEl = document.getElementById('aiPatternWeights');
+        if (weightsEl) {
+          weightsEl.innerHTML = SHAPES.map((sh, i) => {
+            const pct = Math.round((aiMemory.patternWeights[i] || 0.5) * 100);
+            return `
+              <div class="rounded-lg border border-slate-800 bg-slate-950/80 p-2 text-center">
+                <div class="text-[10px] font-semibold text-slate-300 truncate">${sh.name}</div>
+                <div class="mt-1 font-mono-tech text-xs font-bold text-purple-300">${pct}%</div>
+                <div class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                  <div class="h-full bg-purple-500" style="width:${pct}%"></div>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        // Logs
+        const logList = document.getElementById('aiLogList');
+        if (logList) {
+          if (aiMemory.logs.length === 0) {
+            logList.innerHTML = '<div class="rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2 text-slate-400">Nenhuma sessão registrada ainda. Execute um treino ou análise para iniciar o aprendizado.</div>';
+          } else {
+            logList.innerHTML = aiMemory.logs.map((line) => (
+              `<div class="rounded-lg border border-slate-800/80 bg-slate-950/70 px-3 py-1.5 text-slate-300">${line}</div>`
+            )).join('');
+          }
+        }
+
+        // Update Chart.js
+        const ctx = document.getElementById('aiEvolutionChart');
+        if (ctx && typeof Chart !== 'undefined') {
+          const labels = aiMemory.sessions.length
+            ? aiMemory.sessions.map((s) => `Gen ${s.gen}`)
+            : ['Base'];
+          const accData = aiMemory.sessions.length
+            ? aiMemory.sessions.map((s) => s.accuracy)
+            : [60];
+          const smoothData = aiMemory.sessions.length
+            ? aiMemory.sessions.map((s) => s.smoothness)
+            : [65];
+
+          if (aiChartInstance) {
+            aiChartInstance.data.labels = labels;
+            aiChartInstance.data.datasets[0].data = accData;
+            aiChartInstance.data.datasets[1].data = smoothData;
+            aiChartInstance.update();
+          } else {
+            aiChartInstance = new Chart(ctx, {
+              type: 'line',
+              data: {
+                labels,
+                datasets: [
+                  {
+                    label: 'Precisão (%)',
+                    data: accData,
+                    borderColor: '#34d399',
+                    backgroundColor: 'rgba(52, 211, 153, 0.14)',
+                    tension: 0.35,
+                    fill: true
+                  },
+                  {
+                    label: 'Estabilidade (%)',
+                    data: smoothData,
+                    borderColor: '#22d3ee',
+                    backgroundColor: 'rgba(34, 211, 238, 0.08)',
+                    tension: 0.35,
+                    fill: false
+                  }
+                ]
+              },
+              options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                  legend: { labels: { color: '#cbd5e1', font: { size: 11 } } }
+                },
+                scales: {
+                  x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(51,65,85,0.35)' } },
+                  y: { min: 0, max: 100, ticks: { color: '#94a3b8' }, grid: { color: 'rgba(51,65,85,0.35)' } }
+                }
+              }
+            });
+          }
+        }
+      }
+
+      // =========================================================
+      // 10. CALIBRATION, PROFILES & GITHUB EXPORT
+      // =========================================================
+      function calibrateController() {
+        state.calOffsetRx = state.rawRx;
+        state.calOffsetRy = state.rawRy;
+        const residual = Math.hypot(state.rawRx, state.rawRy) * 100;
+        const suggestedDz = clamp(Math.ceil(residual + 3), 3, 18);
+        state.deadzone = suggestedDz;
+        saveStorage();
+        syncUI();
+        showToast(`Centro calibrado! Zona morta ajustada para ${suggestedDz}%.`, 'success');
+      }
+
+      function resetToDefaults() {
+        Object.keys(DEFAULTS).forEach((k) => { state[k] = DEFAULTS[k]; });
+        state.calOffsetRx = 0;
+        state.calOffsetRy = 0;
+        saveStorage();
+        syncUI();
+        showToast('Configurações restauradas para os padrões de fábrica.', 'info');
+      }
+
+      function renderProfiles() {
+        const list = document.getElementById('savedProfilesList');
+        if (!list) return;
+        if (savedProfiles.length === 0) {
+          list.innerHTML = '<div class="rounded-lg border border-slate-800 bg-slate-950/60 p-3 text-xs text-slate-400">Nenhum perfil salvo ainda. Digite um nome acima e clique em Salvar.</div>';
+          return;
+        }
+        list.innerHTML = savedProfiles.map((p, idx) => `
+          <div class="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/80 px-3 py-2">
+            <div class="min-w-0">
+              <div class="truncate text-xs font-bold text-white">${p.name}</div>
+              <div class="text-[10px] font-mono-tech text-slate-400">${SHAPES[p.config.shape].name} • ${p.config.intensity}% • ${p.config.speed}x • ${p.config.triggerMode === 'LTRT' ? 'LT/RT' : 'L1/R1'}</div>
+            </div>
+            <div class="flex shrink-0 gap-1.5">
+              <button data-load-prof="${idx}" type="button" class="rounded bg-cyan-600/25 px-2 py-1 text-[11px] font-semibold text-cyan-200 hover:bg-cyan-600/40">Carregar</button>
+              <button data-del-prof="${idx}" type="button" class="rounded bg-rose-600/20 px-2 py-1 text-[11px] font-semibold text-rose-300 hover:bg-rose-600/35">Excluir</button>
+            </div>
+          </div>
+        `).join('');
+
+        list.querySelectorAll('[data-load-prof]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const prof = savedProfiles[Number(btn.dataset.loadProf)];
+            if (!prof) return;
+            Object.assign(state, prof.config);
+            saveStorage();
+            syncUI();
+            showToast(`Perfil "${prof.name}" carregado!`, 'success');
+          });
+        });
+
+        list.querySelectorAll('[data-del-prof]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.delProf);
+            const removed = savedProfiles.splice(idx, 1)[0];
+            saveStorage();
+            renderProfiles();
+            if (removed) showToast(`Perfil "${removed.name}" removido.`, 'warn');
+          });
+        });
+      }
+
+      function triggerDownload(filename, content, mime) {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      // =========================================================
+      // 11. UI SYNCHRONIZATION
+      // =========================================================
+      function updateLiveReadouts(finalRx, finalRy) {
+        const dot = document.getElementById('statActiveDot');
+        const txt = document.getElementById('statActiveText');
+        if (dot && txt) {
+          dot.className = state.assistActive
+            ? 'h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]'
+            : 'h-2.5 w-2.5 rounded-full bg-slate-600';
+          txt.textContent = state.assistActive ? 'ATIVO' : 'STANDBY';
+          txt.className = state.assistActive
+            ? 'font-mono-tech text-sm font-bold text-emerald-300'
+            : 'font-mono-tech text-sm font-bold text-slate-300';
+        }
+
+        const cpuEl = document.getElementById('statCpu');
+        if (cpuEl) cpuEl.textContent = `50 Hz • ${state.cpuLoad}%`;
+
+        document.getElementById('hudRx').textContent = finalRx.toFixed(2);
+        document.getElementById('hudRy').textContent = finalRy.toFixed(2);
+        document.getElementById('hudDelta').textContent = `${(state.patternDx * 100).toFixed(0)}, ${(state.patternDy * 100).toFixed(0)}`;
+
+        document.getElementById('rawLx').textContent = state.rawLx.toFixed(3);
+        document.getElementById('rawLy').textContent = state.rawLy.toFixed(3);
+        document.getElementById('rawRx').textContent = state.rawRx.toFixed(3);
+        document.getElementById('rawRy').textContent = state.rawRy.toFixed(3);
+        document.getElementById('rawLt').textContent = `${Math.round(state.rawLt * 100)}%`;
+        document.getElementById('rawRt').textContent = `${Math.round(state.rawRt * 100)}%`;
+      }
+
+      function syncUI() {
+        const sh = SHAPES[state.shape];
+        document.getElementById('statShape').textContent = sh.name;
+        document.getElementById('statIntSpeed').textContent = `${state.intensity}% • ${state.speed}x`;
+        const trigText = state.triggerMode === 'LTRT' ? 'LT / RT' : 'L1 / R1';
+        document.getElementById('statTriggerMode').textContent = trigText;
+        document.getElementById('hintTriggerLabel').textContent = trigText;
+
+        // Script Mode Buttons
+        const mShapes = document.getElementById('modeShapesBtn');
+        const mComp = document.getElementById('modeCompleteBtn');
+        if (state.scriptMode === 'shapes') {
+          mShapes.className = 'rounded-md bg-cyan-600 px-2.5 py-1 font-semibold text-white shadow transition';
+          mComp.className = 'rounded-md px-2.5 py-1 font-medium text-slate-400 transition hover:text-white';
+          document.getElementById('oledScriptTag').textContent = 'aim_shapes';
+        } else {
+          mComp.className = 'rounded-md bg-cyan-600 px-2.5 py-1 font-semibold text-white shadow transition';
+          mShapes.className = 'rounded-md px-2.5 py-1 font-medium text-slate-400 transition hover:text-white';
+          document.getElementById('oledScriptTag').textContent = 'complete_zen';
+        }
+
+        // Shape buttons
+        document.querySelectorAll('.shape-btn').forEach((btn) => {
+          const isCur = Number(btn.dataset.shape) === state.shape;
+          btn.className = isCur
+            ? 'shape-btn rounded-lg border border-cyan-500 bg-cyan-500/20 px-2 py-2 text-[11px] font-semibold text-cyan-200 transition'
+            : 'shape-btn rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-[11px] font-medium text-slate-300 transition hover:border-slate-500';
+        });
+        document.getElementById('shapeDescText').textContent = sh.desc;
+        document.getElementById('patternFormulaBadge').textContent = `${sh.formula} • Clamp(-100,100)`;
+
+        // Sliders & Checkboxes
+        document.getElementById('intensitySlider').value = state.intensity;
+        document.getElementById('intensityValLabel').textContent = `${state.intensity}%`;
+        document.getElementById('speedSlider').value = state.speed;
+        document.getElementById('speedValLabel').textContent = `${state.speed}x`;
+        document.getElementById('enableAimCheckbox').checked = state.aimEnabled;
+        document.getElementById('lockTriggerState').textContent = state.triggerLocked ? 'ON' : 'OFF';
+        document.getElementById('lockTriggerState').className = state.triggerLocked ? 'text-emerald-400 font-bold' : 'text-slate-400';
+
+        // Controller Tab controls
+        document.getElementById('sensSlider').value = state.sensitivity;
+        document.getElementById('sensValLabel').textContent = `${state.sensitivity}%`;
+        document.getElementById('deadzoneSlider').value = state.deadzone;
+        document.getElementById('deadzoneValLabel').textContent = `${state.deadzone}%`;
+        document.getElementById('responseCurveSelect').value = state.responseCurve;
+        document.getElementById('autoHideCheckbox').checked = state.autoHide;
+        document.getElementById('timeoutSlider').value = state.menuTimeout;
+        document.getElementById('timeoutValLabel').textContent = `${state.menuTimeout}s`;
+        document.getElementById('brightSlider').value = state.brightness;
+        document.getElementById('brightValLabel').textContent = `${state.brightness}%`;
+        document.getElementById('contrastSlider').value = state.contrast;
+        document.getElementById('contrastValLabel').textContent = `${state.contrast}%`;
+        document.getElementById('screenSaverCheckbox').checked = state.screenSaver;
+
+        // Trigger Mode Buttons
+        const btnLtRt = document.getElementById('trigLtRtBtn');
+        const btnL1R1 = document.getElementById('trigL1R1Btn');
+        if (state.triggerMode === 'LTRT') {
+          btnLtRt.className = 'rounded-lg border border-cyan-500 bg-cyan-500/20 py-2 text-xs font-bold text-cyan-200';
+          btnL1R1.className = 'rounded-lg border border-slate-700 bg-slate-950 py-2 text-xs font-semibold text-slate-300 hover:border-slate-500';
+        } else {
+          btnL1R1.className = 'rounded-lg border border-cyan-500 bg-cyan-500/20 py-2 text-xs font-bold text-cyan-200';
+          btnLtRt.className = 'rounded-lg border border-slate-700 bg-slate-950 py-2 text-xs font-semibold text-slate-300 hover:border-slate-500';
+        }
+
+        // OLED Footer Readouts
+        document.getElementById('oledTimeoutBadge').textContent = state.autoHide ? `Auto-hide: ${state.menuTimeout}s` : 'Auto-hide: OFF';
+        document.getElementById('oledBrightReadout').textContent = `${state.brightness}%`;
+        document.getElementById('oledContrastReadout').textContent = `${state.contrast}%`;
+        const mState = document.getElementById('oledMenuStateReadout');
+        mState.textContent = state.menuOpen ? `MENU: ${state.menuPage}` : 'MENU: OCULTO';
+        mState.className = state.menuOpen ? 'text-cyan-300 font-bold' : 'text-emerald-400';
+
+        // Context hint
+        const hintEl = document.getElementById('controlsContextHint');
+        if (state.menuOpen) {
+          hintEl.innerHTML = '<strong class="text-cyan-300">Menu Aberto:</strong> D-Pad ↑/↓ navega • ←/→ ajusta valor • A/Cruz confirma • B/Círculo volta.';
+        } else {
+          hintEl.innerHTML = `<strong class="text-cyan-300">Menu Oculto (Atalhos Rápidos):</strong> D-Pad ↑/↓ troca o padrão • D-Pad ←/→ ajusta intensidade • ${trigText} ativa mira.`;
+        }
+      }
+
+      // =========================================================
+      // 12. EVENT LISTENERS & INIT
+      // =========================================================
+      function switchTab(tabName) {
+        document.querySelectorAll('.tab-panel').forEach((p) => p.classList.add('hidden'));
+        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+        const panel = document.getElementById(`tab-${tabName}`);
+        if (panel) panel.classList.remove('hidden');
+        const btn = document.querySelector(`.tab-btn[data-tab="${tabName}"]`);
+        if (btn) btn.classList.add('active');
+        if (tabName === 'ai') renderAiDashboard();
+      }
+
+      function initEvents() {
+        // Tabs
+        document.querySelectorAll('.tab-btn').forEach((btn) => {
+          btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+        });
+
+        // Script modes
+        document.getElementById('modeShapesBtn').addEventListener('click', () => {
+          state.scriptMode = 'shapes';
+          state.menuOpen = false;
+          saveStorage();
+          syncUI();
+          showToast('Modo 1: aim_assist_shapes.gpc (foco direto nos 5 padrões).', 'info');
+        });
+        document.getElementById('modeCompleteBtn').addEventListener('click', () => {
+          state.scriptMode = 'complete';
+          saveStorage();
+          syncUI();
+          showToast('Modo 2: complete_zen_system.gpc ⭐ (Assistência + Menu OLED).', 'success');
+        });
+
+        // Quick trigger swap
+        document.getElementById('quickTriggerSwapBtn').addEventListener('click', () => {
+          state.triggerMode = state.triggerMode === 'LTRT' ? 'L1R1' : 'LTRT';
+          saveStorage();
+          syncUI();
+          showToast(`Gatilho alterado para ${state.triggerMode === 'LTRT' ? 'LT / RT' : 'L1 / R1'}.`, 'info');
+        });
+
+        // Shape buttons
+        document.querySelectorAll('.shape-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.shape = Number(btn.dataset.shape);
+            saveStorage();
+            syncUI();
+          });
+        });
+
+        // Sliders
+        document.getElementById('intensitySlider').addEventListener('input', (e) => {
+          state.intensity = Number(e.target.value);
+          saveStorage();
+          syncUI();
+        });
+        document.getElementById('speedSlider').addEventListener('input', (e) => {
+          state.speed = Number(e.target.value);
+          saveStorage();
+          syncUI();
+        });
+        document.getElementById('enableAimCheckbox').addEventListener('change', (e) => {
+          state.aimEnabled = e.target.checked;
+          saveStorage();
+          syncUI();
+        });
+        document.getElementById('toggleLockTriggerBtn').addEventListener('click', () => {
+          state.triggerLocked = !state.triggerLocked;
+          syncUI();
+        });
+
+        // Hold Trigger Button
+        const holdBtn = document.getElementById('holdTriggerBtn');
+        const startHold = () => { state.virtualTriggerHeld = true; holdBtn.classList.add('is-pressed'); };
+        const endHold = () => { state.virtualTriggerHeld = false; holdBtn.classList.remove('is-pressed'); };
+        holdBtn.addEventListener('mousedown', startHold);
+        holdBtn.addEventListener('touchstart', (e) => { e.preventDefault(); startHold(); }, { passive: false });
+        window.addEventListener('mouseup', endHold);
+        window.addEventListener('touchend', endHold);
+
+        // Aim Canvas interactive mouse tracking
+        const aimCanvas = document.getElementById('aimCanvas');
+        const updateMouseCoords = (clientX, clientY) => {
+          const rect = aimCanvas.getBoundingClientRect();
+          const cx = rect.width / 2;
+          const cy = rect.height / 2;
+          const radius = Math.min(rect.width, rect.height) * 0.41;
+          state.mouseX = clamp((clientX - rect.left - cx) / Math.max(1, radius), -1, 1);
+          state.mouseY = clamp((clientY - rect.top - cy) / Math.max(1, radius), -1, 1);
+        };
+        aimCanvas.addEventListener('mousedown', (e) => {
+          state.mouseActive = true;
+          state.virtualTriggerHeld = true;
+          updateMouseCoords(e.clientX, e.clientY);
+        });
+        aimCanvas.addEventListener('mousemove', (e) => {
+          if (state.mouseActive || state.drillRunning) {
+            state.mouseActive = true;
+            updateMouseCoords(e.clientX, e.clientY);
+          }
+        });
+        aimCanvas.addEventListener('mouseleave', () => {
+          if (!state.drillRunning) {
+            state.mouseActive = false;
+            state.mouseX = 0;
+            state.mouseY = 0;
+          }
+        });
+
+        // Target Drill
+        document.getElementById('toggleTargetDrillBtn').addEventListener('click', () => {
+          if (state.drillRunning) finishTargetDrill();
+          else startTargetDrill();
+        });
+        document.getElementById('startDrillFromAiBtn').addEventListener('click', () => {
+          switchTab('lab');
+          startTargetDrill();
+        });
+
+        // Presets
+        const PRESETS = {
+          fps: { shape: 3, intensity: 40, speed: 3, responseCurve: 'Dynamic' },
+          br: { shape: 2, intensity: 20, speed: 2, responseCurve: 'Standard' },
+          cqc: { shape: 4, intensity: 75, speed: 6, responseCurve: 'Linear' },
+          sniper: { shape: 0, intensity: 15, speed: 1, responseCurve: 'Exponential' }
+        };
+        document.querySelectorAll('.preset-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const p = PRESETS[btn.dataset.preset];
+            if (!p) return;
+            Object.assign(state, p);
+            saveStorage();
+            syncUI();
+            showToast(`Preset aplicado: ${btn.querySelector('div').textContent}`, 'success');
+          });
+        });
+
+        // Virtual Controller Pad Buttons
+        document.querySelectorAll('[data-vbtn]').forEach((btn) => {
+          const cmd = btn.dataset.vbtn;
+          if (cmd === 'LT' || cmd === 'RT' || cmd === 'L1' || cmd === 'R1') {
+            const onDown = () => {
+              if ((state.triggerMode === 'LTRT' && (cmd === 'LT' || cmd === 'RT')) ||
+                  (state.triggerMode === 'L1R1' && (cmd === 'L1' || cmd === 'R1'))) {
+                state.virtualTriggerHeld = true;
+              } else {
+                showToast(`Gatilho atual está em ${state.triggerMode === 'LTRT' ? 'LT/RT' : 'L1/R1'}.`, 'warn');
+              }
+            };
+            btn.addEventListener('mousedown', onDown);
+            btn.addEventListener('touchstart', (e) => { e.preventDefault(); onDown(); }, { passive: false });
+          } else {
+            btn.addEventListener('click', () => handleControlCommand(cmd));
+          }
+        });
+
+        // Keyboard Shortcuts
+        window.addEventListener('keydown', (e) => {
+          if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA')) return;
+          const keyMap = {
+            ArrowUp: 'UP',
+            ArrowDown: 'DOWN',
+            ArrowLeft: 'LEFT',
+            ArrowRight: 'RIGHT',
+            Enter: 'CONFIRM',
+            Escape: 'BACK',
+            Backspace: 'BACK',
+            m: 'MENU',
+            M: 'MENU',
+            v: 'VIEW',
+            V: 'VIEW'
+          };
+          if (keyMap[e.key]) {
+            e.preventDefault();
+            handleControlCommand(keyMap[e.key]);
+          }
+        });
+
+        // Controller Tab Controls
+        document.getElementById('trigLtRtBtn').addEventListener('click', () => {
+          state.triggerMode = 'LTRT'; saveStorage(); syncUI();
+        });
+        document.getElementById('trigL1R1Btn').addEventListener('click', () => {
+          state.triggerMode = 'L1R1'; saveStorage(); syncUI();
+        });
+        document.getElementById('responseCurveSelect').addEventListener('change', (e) => {
+          state.responseCurve = e.target.value; saveStorage(); syncUI();
+        });
+        document.getElementById('sensSlider').addEventListener('input', (e) => {
+          state.sensitivity = Number(e.target.value); saveStorage(); syncUI();
+        });
+        document.getElementById('deadzoneSlider').addEventListener('input', (e) => {
+          state.deadzone = Number(e.target.value); saveStorage(); syncUI();
+        });
+        document.getElementById('autoHideCheckbox').addEventListener('change', (e) => {
+          state.autoHide = e.target.checked; saveStorage(); syncUI();
+        });
+        document.getElementById('timeoutSlider').addEventListener('input', (e) => {
+          state.menuTimeout = Number(e.target.value); saveStorage(); syncUI();
+        });
+        document.getElementById('brightSlider').addEventListener('input', (e) => {
+          state.brightness = Number(e.target.value); saveStorage(); syncUI();
+        });
+        document.getElementById('contrastSlider').addEventListener('input', (e) => {
+          state.contrast = Number(e.target.value); saveStorage(); syncUI();
+        });
+        document.getElementById('screenSaverCheckbox').addEventListener('change', (e) => {
+          state.screenSaver = e.target.checked; saveStorage(); syncUI();
+        });
+        document.getElementById('calibrateStickBtn').addEventListener('click', calibrateController);
+        document.getElementById('resetDefaultsBtn').addEventListener('click', resetToDefaults);
+
+        // Profiles
+        document.getElementById('saveProfileBtn').addEventListener('click', () => {
+          const input = document.getElementById('profileNameInput');
+          const name = (input.value || '').trim();
+          if (!name) {
+            showToast('Digite um nome para o perfil antes de salvar.', 'warn');
+            return;
+          }
+          const config = {};
+          Object.keys(DEFAULTS).forEach((k) => { config[k] = state[k]; });
+          savedProfiles.unshift({ name, config });
+          input.value = '';
+          saveStorage();
+          renderProfiles();
+          showToast(`Perfil "${name}" salvo com sucesso!`, 'success');
+        });
+
+        // AI Buttons
+        document.getElementById('runAiAnalysisBtn').addEventListener('click', () => {
+          runAiAnalysis(false);
+          showToast(`Análise concluída — IA evoluiu para Gen ${aiMemory.generation}!`, 'success');
+        });
+        document.getElementById('applyAiRecBtn').addEventListener('click', applyAiRecommendation);
+        document.getElementById('resetAiMemoryBtn').addEventListener('click', () => {
+          aiMemory = {
+            generation: 1,
+            sessions: [],
+            patternWeights: [0.65, 0.50, 0.52, 0.58, 0.45],
+            lastRecommendation: null,
+            logs: []
+          };
+          saveStorage();
+          renderAiDashboard();
+          syncUI();
+          showToast('Memória de aprendizado da IA reiniciada.', 'warn');
+        });
+
+        // GitHub Modal
+        const modal = document.getElementById('githubModal');
+        document.getElementById('openGithubModalBtn').addEventListener('click', () => {
+          modal.classList.remove('hidden');
+          modal.classList.add('flex');
+        });
+        document.getElementById('closeGithubModalBtn').addEventListener('click', () => {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        });
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal) {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+          }
+        });
+
+        document.getElementById('downloadReadmeBtn').addEventListener('click', () => {
+          const md = `# Zen Controller Lab & AI Aim Analyzer\n\nAplicativo web (GitHub Pages) para testar controles físicos via HTML5 Gamepad API, simular os modos \`aim_assist_shapes\` e \`complete_zen_system\` (menu OLED 128x64 a 50 Hz / 20 ms) e analisar telemetria de mira com IA adaptativa local.\n\n## Recursos\n- 5 padrões geométricos: Círculo, Triângulo, Espiral, Hélice e Assustado (LUT Sin/Cos + LCG)\n- Menu OLED multinível completo com rolagem, cursor piscante e auto-ocultação\n- Troca rápida de gatilho: LT/RT ou L1/R1\n- Calibração de Deadzone, Curva de Resposta e Perfis Salvos\n- IA Adaptativa que avalia drift, overshoot, suavidade e precisão para evoluir configurações\n\n## Como publicar no GitHub Pages\n1. Faça upload do arquivo HTML como \`index.html\` na branch \`main\`.\n2. Acesse **Settings → Pages** e habilite a publicação na raiz (\`/\`).\n`;
+          triggerDownload('README.md', md, 'text/markdown;charset=utf-8');
+          showToast('README.md baixado para seu repositório GitHub!', 'success');
+        });
+
+        document.getElementById('downloadConfigJsonBtn').addEventListener('click', () => {
+          const payload = {
+            exportedAt: new Date().toISOString(),
+            config: Object.fromEntries(Object.keys(DEFAULTS).map((k) => [k, state[k]])),
+            aiMemory,
+            savedProfiles
+          };
+          triggerDownload('zen_controller_profile.json', JSON.stringify(payload, null, 2), 'application/json');
+          showToast('Configurações e modelo da IA exportados (.json).', 'success');
+        });
+
+        // Gamepad browser events
+        window.addEventListener('gamepadconnected', (e) => {
+          showToast(`Controle conectado: ${e.gamepad.id.split('(')[0].trim()}`, 'success');
+        });
+        window.addEventListener('gamepaddisconnected', () => {
+          showToast('Controle desconectado. Usando modo Mouse/Teclado.', 'warn');
+        });
+      }
+
+      // Boot
+      window.addEventListener('load', () => {
+        loadStorage();
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+        initEvents();
+        syncUI();
+        renderProfiles();
+        renderAiDashboard();
+        // Start fixed 50 Hz (20 ms) loop
+        setInterval(engineTick, 20);
+      });
+    })();
+  </script>
+</body>
+</html>
